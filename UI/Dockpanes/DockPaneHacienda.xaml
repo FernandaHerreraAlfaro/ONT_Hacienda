@@ -1,0 +1,1555 @@
+﻿<UserControl x:Class="ONT_Hacienda_Pro.UI.DockPanes.DockPaneHacienda"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:conv="clr-namespace:ONT_Hacienda_Pro.UI.Converters"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="900">
+
+    <UserControl.Resources>
+        <conv:IntToBoolConverter x:Key="IntToBoolConverter"/>
+        <conv:StringEqualsConverter x:Key="StringEqualsConverter"/>
+        <conv:InvertBoolConverter x:Key="InvertBoolConverter"/>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
+
+
+    <Grid>
+        <TabControl Margin="2">
+            <!-- TAB 1: Configuración -->
+            <TabItem Header="Configuración">
+                <Grid DataContext="{Binding Configuracion}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="263*"/>
+                        <ColumnDefinition Width="182*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Panel central con los combos -->
+                    <StackPanel
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Left"
+                    Width="500"
+                    Margin="195,0,0,0" Grid.ColumnSpan="2">
+
+                        <!-- Capa Campo -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Campo:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaCampo}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa PostCampo -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa PostCampo:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaPostCampo}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa Final -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Final:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaFinal}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa Distritos -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Distritos:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaDistritos}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa Zonas H -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Zonas H:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaZonasH}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa Predios 1 -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Predios 1:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaPredios1}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa Predios 2 -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Predios 2:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaPredios2}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Capa Predios 3 -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capa Predios 3:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding CapasDisponibles}"
+                          SelectedItem="{Binding CapaPredios3}"
+                          IsEditable="False"/>
+                        </Grid>
+
+                        <!-- Carpeta fotos -->
+                        <Grid Margin="0,8,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Carpeta fotos:" VerticalAlignment="Center"/>
+                            <TextBox Grid.Column="1"
+                         Text="{Binding CarpetaFotos, UpdateSourceTrigger=PropertyChanged}"
+                         IsReadOnly="True"
+                         Margin="0,0,4,0"/>
+                            <Button Grid.Column="2"
+                        Content="..."
+                        Width="30"
+                        Command="{Binding SeleccionarCarpetaCommand}"/>
+                        </Grid>
+
+                        <!-- Botón Recargar capas del mapa -->
+                        <Button Content="Recargar capas del mapa"
+                    HorizontalAlignment="Center"
+                    Padding="10,4"
+                    Margin="0,12,0,0"
+                    Command="{Binding CargarCapasCommand}"
+                    ToolTip="Vuelve a leer las capas del mapa activo. Útil si reiniciaste Pro y los combos quedaron vacíos."/>
+
+                        <!-- Botón Guardar -->
+                        <Button Content="Guardar"
+                    HorizontalAlignment="Center"
+                    Width="120"
+                    Height="28"
+                    Margin="0,8,0,0"
+                    Command="{Binding GuardarCommand}"/>
+
+                        <!-- Mensaje de estado -->
+                        <TextBlock Text="{Binding MensajeEstado}"
+                       HorizontalAlignment="Center"
+                       Margin="0,8,0,0"
+                       Foreground="DarkGreen"
+                       FontStyle="Italic"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+
+            <!-- TAB 2: Muestra -->
+            <TabItem Header="Muestra" Height="20" VerticalAlignment="Bottom">
+                <Grid DataContext="{Binding Muestra}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <!-- Filtros superiores -->
+                        <RowDefinition Height="*"/>
+                        <!-- Contenido principal -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Estado -->
+                    </Grid.RowDefinitions>
+
+                    <!-- ============================================ -->
+                    <!--  FILTROS SUPERIORES                          -->
+                    <!-- ============================================ -->
+                    <Border Grid.Row="0" BorderBrush="LightGray" BorderThickness="0,0,0,1"
+                Padding="6" Margin="0,0,0,4">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Fila 1: Provincia, Cantón, Distrito, Consultar -->
+                            <TextBlock Text="Provincia:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <ComboBox Grid.Column="1" Margin="0,2"
+                          ItemsSource="{Binding Provincias}"
+                          SelectedItem="{Binding ProvinciaSeleccionada}"/>
+
+                            <TextBlock Grid.Column="2" Text="Cantón:" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <ComboBox Grid.Column="3" Margin="0,2"
+                          ItemsSource="{Binding Cantones}"
+                          SelectedItem="{Binding CantonSeleccionado}"/>
+
+                            <TextBlock Grid.Column="4" Text="Distrito:" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <ComboBox Grid.Column="5" Margin="0,2"
+                          ItemsSource="{Binding Distritos}"
+                          SelectedItem="{Binding DistritoSeleccionado}"/>
+
+                            <Button Grid.Column="6" Content="Consultar" Margin="8,2,0,2"
+                        Padding="12,2" Command="{Binding ConsultarCommand}"/>
+
+                            <!-- Fila 2: Fecha, Zona Homogénea -->
+                            <TextBlock Grid.Row="1" Text="Fecha:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <DatePicker Grid.Row="1" Grid.Column="1" Margin="0,2"
+                            SelectedDate="{Binding FechaFiltro}"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="Zona Homogénea:"
+                           VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <ComboBox Grid.Row="1" Grid.Column="3" Margin="0,2"
+                          ItemsSource="{Binding ZonasHomogeneas}"
+                          SelectedItem="{Binding ZonaHomogeneaSeleccionada}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- ============================================ -->
+                    <!--  CONTENIDO PRINCIPAL                         -->
+                    <!-- ============================================ -->
+                    <Grid Grid.Row="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <!-- Barra búsqueda/crear -->
+                            <RowDefinition Height="Auto"/>
+                            <!-- Navegación -->
+                            <RowDefinition Height="*"/>
+                            <!-- Sub-tabs datos -->
+                            <RowDefinition Height="Auto"/>
+                            <!-- Grilla construcciones -->
+                        </Grid.RowDefinitions>
+
+                        <!-- Barra: Crear Muestra + Zona H + # Muestra + Buscar -->
+                        <Border Grid.Row="0" Padding="6,4" Background="#F5F5F5">
+                            <StackPanel Orientation="Horizontal">
+                                <CheckBox Content="Crear Muestra" Margin="0,0,12,0"
+                              IsChecked="{Binding CrearMuestra}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Zona H:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox Width="80" Margin="0,0,8,0"
+                             Text="{Binding ZonaHBusqueda, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="# Muestra:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox Width="60" Margin="0,0,8,0"
+                             Text="{Binding NumeroMuestraBusqueda, UpdateSourceTrigger=PropertyChanged}"/>
+                                <Button Content="Buscar" Padding="12,2" Command="{Binding BuscarCommand}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Navegación: ◀◀ ◀ "3 de 15" ▶ ▶▶ + Guardar + Selección mapa -->
+                        <Border Grid.Row="1" Padding="6,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="◀◀" Width="28" Command="{Binding PrimeroCommand}" Margin="0,0,2,0"/>
+                                    <Button Content="◀" Width="28" Command="{Binding AnteriorCommand}" Margin="0,0,2,0"/>
+                                    <TextBlock Text="{Binding TextoNavegacion}" VerticalAlignment="Center"
+                                   Margin="8,0,8,0" FontWeight="SemiBold"/>
+                                    <Button Content="▶" Width="28" Command="{Binding SiguienteCommand}" Margin="0,0,2,0"/>
+                                    <Button Content="▶▶" Width="28" Command="{Binding UltimoCommand}" Margin="0,0,8,0"/>
+                                    <Button Content="💾" Width="28" Margin="0,0,8,0" ToolTip="Guardar" Command="{Binding GuardarCommand}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <CheckBox Content="Activar selección en el mapa" VerticalAlignment="Center"
+                                  IsChecked="{Binding ActivarSeleccionMapa}" Margin="0,0,12,0"/>
+                                    <TextBlock Text="Ir a la muestra:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBox Width="50" Text="{Binding IrAMuestra, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- ============================================ -->
+                        <!--  SUB-TABS: Datos de Campo / Catastro / etc.  -->
+                        <!--  (FASE 3b rellenará el contenido)            -->
+                        <!-- ============================================ -->
+                        <Grid Grid.Row="2" Margin="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <!-- Formulario -->
+                                <ColumnDefinition Width="200"/>
+                                <!-- Panel fotos -->
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Sub-tabs de datos -->
+                            <GroupBox Header="Edición de Muestras">
+                                <TabControl Margin="2">
+                                    <TabItem Header="Datos de Campo">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
+                                            <StackPanel DataContext="{Binding MuestraActual}">
+
+                                                <!-- Fila 1: Provincia, Cantón, Distrito -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="60"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="60"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Provincia:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" IsReadOnly="True" Margin="2"
+                                                             Text="{Binding DataContext.NombreProvinciaActual, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                    <TextBlock Grid.Column="2" Text="Cantón:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <TextBox Grid.Column="3" IsReadOnly="True" Margin="2"
+                                                             Text="{Binding DataContext.NombreCantonActual, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                    <TextBlock Grid.Column="4" Text="Distrito:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <TextBox Grid.Column="5" IsReadOnly="True" Margin="2"
+                                                             Text="{Binding DataContext.NombreDistritoActual, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                </Grid>
+
+                                                <!-- Fila 2: Zona Hmg, Año, Muestra -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="40"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="60"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Zona Hmg:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding CodZonah, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="2" Text="Año:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Text="{Binding Anno, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="4" Text="Muestra:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <TextBox Grid.Column="5" Text="{Binding NumeroMuestra, UpdateSourceTrigger=LostFocus}" Margin="2"
+                                                             IsReadOnly="{Binding DataContext.NumeroMuestraReadOnly, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                </Grid>
+
+                                                <!-- Fila 3: Fecha, Ubicación -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="70"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Fecha:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Fecha, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="2" Text="Ubicación:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <ComboBox Grid.Column="3" Margin="2"
+                                                              ItemsSource="{Binding DataContext.UbicacionLote, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              SelectedValue="{Binding Ubicacion, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+
+                                                <!-- Fila 4: Tipo Zona, Uso Inmueble, Tipo Vía -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="85"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="60"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Tipo Zona:" VerticalAlignment="Center"/>
+                                                    <ComboBox Grid.Column="1" Margin="2"
+                                                              ItemsSource="{Binding DataContext.TiposZona, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              SelectedValue="{Binding DataContext.TipoZonaSeleccionado, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <TextBlock Grid.Column="2" Text="Uso inmueble:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <ComboBox Grid.Column="3" Margin="2"
+                                                              ItemsSource="{Binding DataContext.UsoInmueble, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              SelectedValue="{Binding UsoInmueble, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <TextBlock Grid.Column="4" Text="Tipo Vía:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <ComboBox Grid.Column="5" Margin="2"
+                                                              ItemsSource="{Binding DataContext.TiposVia, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              SelectedValue="{Binding TipoVia, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+
+                                                <!-- Fila 5: Pendiente, Nivel, Tipo Muestra -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="45"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="90"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Pendiente:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Pendiente, UpdateSourceTrigger=PropertyChanged}" Margin="2"
+                                                             IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                    <TextBlock Grid.Column="2" Text="Nivel:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Text="{Binding Nivel, UpdateSourceTrigger=PropertyChanged}" Margin="2"
+                                                             IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                    <TextBlock Grid.Column="4" Text="Tipo Muestra:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <ComboBox Grid.Column="5" Margin="2"
+                                                              ItemsSource="{Binding DataContext.TiposMuestra, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              SelectedValue="{Binding TipoMuestra, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+
+                                                <!-- Fila 6: Uso Suelo, Naturaleza -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Uso suelo:" VerticalAlignment="Center"/>
+                                                    <ComboBox Grid.Column="1" Margin="2"
+                                                              ItemsSource="{Binding DataContext.UsoTierra, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              SelectedValue="{Binding CapacidadUsoSuelo, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <TextBlock Grid.Column="2" Text="Naturaleza:" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                    <ComboBox Grid.Column="3" Margin="2"
+                                                              ItemsSource="{Binding DataContext.Naturalezas, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              SelectedValue="{Binding Naturaleza, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+
+                                                <!-- Fila 7: Email -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Email:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- Fila 8: Servicios (checkboxes) -->
+                                                <Border BorderBrush="LightGray" BorderThickness="0,1,0,0" Margin="0,6,0,2" Padding="0,6,0,0">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </Grid.RowDefinitions>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="60"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <!-- Fila 1 de servicios -->
+                                                        <CheckBox Content="Acera" Margin="2"
+                                                          IsChecked="{Binding Acera, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"
+                                                          IsEnabled="{Binding DataContext.ServiciosUrbanosHabilitados, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                        <CheckBox Grid.Column="1" Content="Cordón y Caño" Margin="2"
+                                                          IsChecked="{Binding CordonCano, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"
+                                                          IsEnabled="{Binding DataContext.ServiciosUrbanosHabilitados, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                        <CheckBox Grid.Column="2" Content="Electricidad" Margin="2"
+                                                          IsChecked="{Binding Electricidad, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                        <TextBlock Grid.Column="3" Text="Servicios 1:" VerticalAlignment="Center" Margin="4,0,4,0"/>
+                                                        <TextBox Grid.Column="4" Text="{Binding Servicios1, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+
+                                                        <!-- Fila 2 de servicios -->
+                                                        <CheckBox Grid.Row="1" Content="Alumbrado" Margin="2"
+                                                          IsChecked="{Binding Alumbrado, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                        <CheckBox Grid.Row="1" Grid.Column="1" Content="Teléfono" Margin="2"
+                                                          IsChecked="{Binding TelefonoFinca, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                        <CheckBox Grid.Row="1" Grid.Column="2" Content="Cañería" Margin="2"
+                                                          IsChecked="{Binding Caneria, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                        <TextBlock Grid.Row="1" Grid.Column="3" Text="Servicios 2:" VerticalAlignment="Center" Margin="4,0,4,0"/>
+                                                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Servicios2, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    </Grid>
+                                                </Border>
+
+                                                <!-- Fila 9: Estado -->
+                                                <Grid Margin="0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="75"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Estado:" VerticalAlignment="Center"/>
+                                                    <ComboBox Grid.Column="1" Margin="2"
+                                                              ItemsSource="{Binding DataContext.CondicionesMuestra, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                              DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                              SelectedValue="{Binding DataContext.CondicionMuestraSeleccionada, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </Grid>
+
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </TabItem>
+                                    <TabItem Header="Datos de Catastro">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
+                                            <StackPanel DataContext="{Binding MuestraActual}">
+
+                                                <!-- Dirección -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="100"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Dirección:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Direccion, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- Propietario -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="100"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Propietario:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Propietario, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- N° Finca | N° Plano -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="100"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="100"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="N° Finca:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding NumeroFinca, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="2" Text="N° Plano:" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Text="{Binding NumeroPlano, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </TabItem>
+                                    <TabItem Header="Datos Oferta">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
+                                            <StackPanel DataContext="{Binding MuestraActual}">
+
+                                                <!-- Nombre Barrio (ancho completo) -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="120"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Nombre Barrio:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding NombreBarrio, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- Página Web (ancho completo) -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="120"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Página Web:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding PaginaWeb, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- Teléfono | Frente | Valor Pedido ₡ -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Teléfono:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Telefono, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="2" Text="Frente:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Text="{Binding Frente, UpdateSourceTrigger=PropertyChanged}" Margin="2"
+                                                             IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                                                    <TextBlock Grid.Column="4" Text="Valor Pedido ₡:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="5" Margin="2"
+                                                             Text="{Binding DataContext.ValorPedidoEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                </Grid>
+
+                                                <!-- Valor Pedido $ | Tipo Cambio -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Valor Pedido $:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Margin="2"
+                                                             Text="{Binding DataContext.ValorPedidoDolaresEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                    <TextBlock Grid.Column="2" Text="Tipo Cambio:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Margin="2"
+                                                             Text="{Binding DataContext.TipoCambioEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                </Grid>
+
+                                                <!-- Área | % Negociación | Valor Negociado -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Área:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Margin="2"
+                                                             IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                             Text="{Binding DataContext.AreaEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                    <TextBlock Grid.Column="2" Text="% Negociación:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Margin="2"
+                                                             Text="{Binding DataContext.NegociacionEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                    <TextBlock Grid.Column="4" Text="Valor Negociado:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="5" Text="{Binding ValorNegociado, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- % Comercialización | Valor Unitario Terreno | Imagen1 -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="% Comercialización:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Margin="2"
+                                                             Text="{Binding DataContext.ComercializacionEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                    <TextBlock Grid.Column="2" Text="Valor Unitario Terreno:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Text="{Binding ValorUnitarioTerreno, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="4" Text="Imagen1:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="5" Text="{Binding Imagen1, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- Valor Total Terreno | Valor Unitario -20% | Imagen2 -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Valor Total Terreno:" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Margin="2"
+                                                             Text="{Binding DataContext.ValorTotalTerrenoEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
+                                                    <TextBlock Grid.Column="2" Text="Valor Unitario -20%:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="3" Text="{Binding ValorUnitario20, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBlock Grid.Column="4" Text="Imagen2:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="5" Text="{Binding Imagen2, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- (vacío) | (vacío) | Imagen3 -->
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="4" Text="Imagen3:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                    <TextBox Grid.Column="5" Text="{Binding Imagen3, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                </Grid>
+
+                                                <!-- Observaciones (ancho completo, área grande) -->
+                                                <Grid Margin="0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Observaciones:" VerticalAlignment="Top" Margin="0,4,6,0"/>
+                                                    <TextBox Grid.Column="1"
+                                                             Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
+                                                             Height="80" AcceptsReturn="True" TextWrapping="Wrap"
+                                                             VerticalScrollBarVisibility="Auto" Margin="2"/>
+                                                </Grid>
+
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </TabItem>
+                                    <TabItem Header="Datos Calculados en Oficina">
+                                        <!-- DataContext NO se sobreescribe aquí — hereda MuestraViewModel del tab padre -->
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>  <!-- Hidrología | Regularidad -->
+                                                <RowDefinition Height="Auto"/>  <!-- Responsable -->
+                                                <RowDefinition Height="*"/>     <!-- Espacio -->
+                                            </Grid.RowDefinitions>
+
+                                            <!-- Hidrología | Regularidad -->
+                                            <Grid Grid.Row="0" DataContext="{Binding MuestraActual}" Margin="6,6,6,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="160"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Hidrología:" VerticalAlignment="Center"/>
+                                                <ComboBox Grid.Column="1" Margin="4,2,8,2"
+                                                          SelectedValuePath="Content"
+                                                          IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                          SelectedValue="{Binding Hidrologia, UpdateSourceTrigger=PropertyChanged}">
+                                                    <ComboBoxItem Content=""/>
+                                                    <ComboBoxItem Content="1"/>
+                                                    <ComboBoxItem Content="2"/>
+                                                    <ComboBoxItem Content="3"/>
+                                                    <ComboBoxItem Content="4"/>
+                                                    <ComboBoxItem Content="5"/>
+                                                </ComboBox>
+                                                <TextBlock Grid.Column="2" Text="Regularidad:" VerticalAlignment="Center"/>
+                                                <TextBox Grid.Column="3" Margin="4,2"
+                                                         IsEnabled="{Binding DataContext.HabilitadoPorCondicion, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                                                         Text="{Binding Regularidad, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+
+                                            <!-- Responsable (ancho completo) -->
+                                            <Grid Grid.Row="1" DataContext="{Binding MuestraActual}" Margin="6,2,6,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Responsable:" VerticalAlignment="Center"/>
+                                                <TextBox Grid.Column="1" Margin="4,2"
+                                                         Text="{Binding Responsable, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
+                                        </Grid>
+                                    </TabItem>
+                                </TabControl>
+                            </GroupBox>
+
+
+                            <!-- Panel de fotos -->
+                            <GroupBox Grid.Column="1" Header="Fotos:" Margin="4,0,0,0">
+                                <TabControl>
+                                    <TabItem Header="Imagen1">
+                                        <Grid>
+                                            <Image Source="{Binding RutaImagen1}"
+                       Stretch="Uniform" StretchDirection="DownOnly"/>
+                                            <TextBlock Text="{Binding RutaImagen1}"
+                           VerticalAlignment="Bottom" FontSize="9"
+                           Foreground="Gray" TextWrapping="Wrap"
+                           Margin="2"/>
+                                        </Grid>
+                                    </TabItem>
+                                    <TabItem Header="Imagen2">
+                                        <Grid>
+                                            <Image Source="{Binding RutaImagen2}"
+                       Stretch="Uniform" StretchDirection="DownOnly"/>
+                                            <TextBlock Text="{Binding RutaImagen2}"
+                           VerticalAlignment="Bottom" FontSize="9"
+                           Foreground="Gray" TextWrapping="Wrap"
+                           Margin="2"/>
+                                        </Grid>
+                                    </TabItem>
+                                    <TabItem Header="Imagen3">
+                                        <Grid>
+                                            <Image Source="{Binding RutaImagen3}"
+                       Stretch="Uniform" StretchDirection="DownOnly"/>
+                                            <TextBlock Text="{Binding RutaImagen3}"
+                           VerticalAlignment="Bottom" FontSize="9"
+                           Foreground="Gray" TextWrapping="Wrap"
+                           Margin="2"/>
+                                        </Grid>
+                                    </TabItem>
+                                </TabControl>
+                            </GroupBox>
+                        </Grid>
+
+                        <!-- Grilla de construcciones (FASE 3c) -->
+                        <GroupBox Grid.Row="3" Header="Edición de Construcciones" Height="150" Margin="4,0,4,4">
+                            <DataGrid x:Name="DgvConstrucciones" AutoGenerateColumns="False" CanUserAddRows="True"
+                          ItemsSource="{Binding Construcciones}"
+                          IsReadOnly="False"
+                          CellEditEnding="DgvConstrucciones_CellEditEnding">
+                                <DataGrid.Columns>
+                                    <!-- Editables: Tipo, Área, Edad, Estado -->
+                                    <DataGridTextColumn Header="Tipo" Width="80" Binding="{Binding TipoConstruccion}"/>
+                                    <DataGridTextColumn Header="Valor Tipología" Width="90" Binding="{Binding ValorTipologia}" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Vida Útil" Width="70" Binding="{Binding VidaUtil}" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Área" Width="60" Binding="{Binding AreaConstruccion}"/>
+                                    <DataGridTextColumn Header="Edad" Width="50" Binding="{Binding Edad}"/>
+                                    <DataGridTextColumn Header="Estado" Width="60" Binding="{Binding EstadoConstruccion}"/>
+                                    <!-- Calculadas (solo lectura, las setea el ViewModel) -->
+                                    <DataGridTextColumn Header="Deprec. Edad" Width="80" Binding="{Binding DeprecEdad}" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Deprec. Estado" Width="85" Binding="{Binding DeprecEstado}" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Factor Final" Width="75" Binding="{Binding FactorFinal}" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Valor Construcción" Width="110" Binding="{Binding ValorConstruccion}" IsReadOnly="True"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </GroupBox>
+                    </Grid>
+
+                    <!-- Estado -->
+                    <TextBlock Grid.Row="2" Text="{Binding MensajeEstado}" Foreground="Gray"
+                   FontStyle="Italic" Margin="6,2"/>
+                </Grid>
+            </TabItem>
+
+
+            <TabItem Header="Cálculo de Lote Tipo" DataContext="{Binding LoteTipo}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>    <!-- Filtros + Radio + Agregar/Consultar -->
+                        <RowDefinition Height="110"/>     <!-- Lista de zonas agregadas -->
+                        <RowDefinition Height="*"/>       <!-- Paneles Áreas y Frentes -->
+                        <RowDefinition Height="Auto"/>    <!-- Estado -->
+                    </Grid.RowDefinitions>
+
+                    <!-- FILA 0: Provincia, Cantón, Distrito, Zona H | ● Rural ○ Urbano | [Agregar] [Consultar] -->
+                    <Border Grid.Row="0" Padding="4,4" Background="White"
+                            BorderBrush="LightGray" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="60"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Provincia:" VerticalAlignment="Center" FontSize="11"/>
+                            <ComboBox Grid.Column="1" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Provincias}" SelectedItem="{Binding ProvinciaSeleccionada}"/>
+                            <TextBlock Grid.Column="2" Text="Cantón:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="3" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Cantones}" SelectedItem="{Binding CantonSeleccionado}"/>
+                            <TextBlock Grid.Column="4" Text="Distrito:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="5" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Distritos}" SelectedItem="{Binding DistritoSeleccionado}"/>
+                            <TextBlock Grid.Column="6" Text="Zona Homogénea:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="7" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding ZonasHomogeneas}" SelectedItem="{Binding ZonaHomogeneaSeleccionada}"/>
+
+                            <!-- Radio buttons Rural / Urbano + Sub-zona U?/U? (solo si ZH dual) -->
+                            <StackPanel Grid.Column="8" Orientation="Vertical" VerticalAlignment="Center" Margin="6,0,4,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="Rural"  FontSize="11" Margin="0,0,8,0"
+                                                 GroupName="TipoZonaLT"
+                                                 IsChecked="{Binding EsRuralLT}"/>
+                                    <RadioButton Content="Urbano" FontSize="11"
+                                                 GroupName="TipoZonaLT"
+                                                 IsChecked="{Binding EsRuralLT,
+                                                     Converter={StaticResource InvertBoolConverter}}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0"
+                                            Visibility="{Binding EsZonaDual, Converter={StaticResource BoolToVis}}"
+                                            IsEnabled="{Binding EsRuralLT, Converter={StaticResource InvertBoolConverter}}">
+                                    <RadioButton Content="{Binding SubZona1}" FontSize="11" Margin="0,0,8,0"
+                                                 GroupName="SubZonaLT"
+                                                 IsChecked="{Binding IndiceSubZona,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter=0}"/>
+                                    <RadioButton Content="{Binding SubZona2}" FontSize="11"
+                                                 GroupName="SubZonaLT"
+                                                 IsChecked="{Binding IndiceSubZona,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter=1}"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Button Grid.Column="9" Content="Agregar" Padding="10,3" Margin="4,2,4,2" FontSize="11"
+                                    Command="{Binding AgregarZonaCommand}"/>
+                            <Button Grid.Column="10" Content="Consultar" Padding="10,3" Margin="0,2,4,2" FontSize="11"
+                                    Command="{Binding ObtenerDatosCommand}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- FILA 1: Lista de zonas agregadas (columna única "Zona Homogénea") -->
+                    <DataGrid Grid.Row="1" Margin="4,4,4,2"
+                              ItemsSource="{Binding ZonasAgregadas}"
+                              SelectedItem="{Binding ZonaSeleccionadaEnLista}"
+                              AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" CanUserAddRows="False"
+                              SelectionMode="Single" FontSize="11">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Quitar zona" Command="{Binding QuitarZonaCommand}"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Zona Homogénea" Binding="{Binding Descripcion}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- FILA 2: Paneles de cálculo — Áreas (izq) y Frentes (der) -->
+                    <Grid Grid.Row="2" Margin="4,2,4,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="5"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ====== PANEL ÁREAS ====== -->
+                        <GroupBox Grid.Column="0" Padding="4">
+                            <GroupBox.Header>
+                                <TextBlock Text="Cálculo Áreas Lote Tipo" FontWeight="Bold" FontSize="11"/>
+                            </GroupBox.Header>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="180"/>
+                                </Grid.ColumnDefinitions>
+
+                                <DataGrid Grid.Column="0" Margin="0,0,4,0"
+                                          x:Name="DgvAreas"
+                                          ItemsSource="{Binding DistribucionAreas}"
+                                          AutoGenerateColumns="False"
+                                          CanUserAddRows="False"
+                                          HeadersVisibility="Column"
+                                          SelectionMode="Extended"
+                                          SelectionUnit="FullRow"
+                                          FontSize="11"
+                                          SelectionChanged="DgvAreas_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Áreas"      Binding="{Binding Valor,     StringFormat=F0}" Width="*"/>
+                                        <DataGridTextColumn Header="Rangos"     Binding="{Binding Rango,     StringFormat=F0}" Width="*"/>
+                                        <DataGridTextColumn Header="Frecuencia" Binding="{Binding Frecuencia}"                Width="65"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                                    <TextBlock Text="Cantidad clases 6-10:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding CantClasesArea, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="100" HorizontalAlignment="Left" FontSize="11" Margin="0,0,0,6"/>
+
+                                    <Button Content="Calcular Lote Tipo" Padding="6,3" Margin="0,0,0,8" FontSize="11"
+                                            Command="{Binding CalcularLoteTipoAreaCommand}"/>
+
+                                    <TextBlock Text="Área Lote Tipo:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding AreaLoteTipo, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="100" HorizontalAlignment="Left" FontSize="11" FontWeight="Bold"
+                                             Foreground="DarkBlue" Margin="0,0,0,6"/>
+
+                                    <TextBlock Text="Área Máxima:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding AreaMax, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="Área Mínima:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding AreaMin, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="Rango (A_máx.-A_mín.):" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding RangoArea, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="Intervalo de Clases (R/C.C.):" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding IntervaloArea, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,8"/>
+
+                                    <RadioButton Content="Iteración #1" FontSize="11" Margin="0,0,0,2" GroupName="IterArea"
+                                                 IsChecked="{Binding NumIterArea,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter='1'}"/>
+                                    <RadioButton Content="Iteración #2" FontSize="11" Margin="0,0,0,8" GroupName="IterArea"
+                                                 IsChecked="{Binding NumIterArea,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter='2'}"/>
+
+                                    <Button Content="Guardar Iteración" Padding="6,3" Margin="0,0,0,8" FontSize="11"
+                                            Command="{Binding GuardarAreaCommand}"/>
+
+                                    <TextBlock Text="Observaciones:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
+                                             Height="50" AcceptsReturn="True" TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             FontSize="11" Margin="0,0,0,8"/>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="-->Generar Frentes" Padding="6,3" FontSize="11"
+                                                Command="{Binding GenerarFrenteCommand}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </GroupBox>
+
+                        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"/>
+
+                        <!-- ====== PANEL FRENTES ====== -->
+                        <GroupBox Grid.Column="2" Padding="4">
+                            <GroupBox.Header>
+                                <TextBlock Text="Cálculo Frentes Lote Tipo" FontWeight="Bold" FontSize="11"/>
+                            </GroupBox.Header>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="180"/>
+                                </Grid.ColumnDefinitions>
+
+                                <DataGrid Grid.Column="0" Margin="0,0,4,0"
+                                          x:Name="DgvFrente"
+                                          ItemsSource="{Binding DistribucionFrente}"
+                                          AutoGenerateColumns="False"
+                                          CanUserAddRows="False"
+                                          HeadersVisibility="Column"
+                                          SelectionMode="Extended"
+                                          SelectionUnit="FullRow"
+                                          FontSize="11"
+                                          SelectionChanged="DgvFrente_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Frentes"    Binding="{Binding Valor,     StringFormat=F2}" Width="*"/>
+                                        <DataGridTextColumn Header="Rangos"     Binding="{Binding Rango,     StringFormat=F2}" Width="*"/>
+                                        <DataGridTextColumn Header="Frecuencia" Binding="{Binding Frecuencia}"                Width="65"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                                    <TextBlock Text="Cantidad clases 6-10:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding CantClasesFrente, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="100" HorizontalAlignment="Left" FontSize="11" Margin="0,0,0,6"/>
+
+                                    <Button Content="Calcular Lote Tipo" Padding="6,3" Margin="0,0,0,8" FontSize="11"
+                                            Command="{Binding CalcularLoteTipoFrenteCommand}"/>
+
+                                    <TextBlock Text="Frente Lote Tipo:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding FrenteLoteTipo, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="100" HorizontalAlignment="Left" FontSize="11" FontWeight="Bold"
+                                             Foreground="DarkBlue" Margin="0,0,0,6"/>
+
+                                    <TextBlock Text="Frente Máximo:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding FrenteMax, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="Frente Mínimo:" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding FrenteMin, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="Rango (A_máx.-A_mín.):" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding RangoFrente, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="Intervalo de Clases (R/C.C.):" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBox Text="{Binding IntervaloFrente, StringFormat=F2, Mode=OneWay}"
+                                             IsReadOnly="True" Width="100" HorizontalAlignment="Left"
+                                             FontSize="11" Margin="0,0,0,8"/>
+
+                                    <RadioButton Content="Iteración #1" FontSize="11" Margin="0,0,0,2" GroupName="IterFrente"
+                                                 IsChecked="{Binding NumIterFrente,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter='1'}"/>
+                                    <RadioButton Content="Iteración #2" FontSize="11" Margin="0,0,0,8" GroupName="IterFrente"
+                                                 IsChecked="{Binding NumIterFrente,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter='2'}"/>
+
+                                    <Button Content="Guardar Iteración" Padding="6,3" Margin="0,0,0,8" FontSize="11"
+                                            Command="{Binding GuardarFrenteCommand}"/>
+
+                                    <Button Content="Ver Reporte Completo" Padding="6,3" FontSize="11" HorizontalAlignment="Left"
+                                            Command="{Binding VerReporteCompletoCommand}"/>
+                                </StackPanel>
+                            </Grid>
+                        </GroupBox>
+                    </Grid>
+
+                    <!-- FILA 3: Estado -->
+                    <Border Grid.Row="3" Padding="6,3" Background="#F5F5F5"
+                            BorderBrush="LightGray" BorderThickness="0,1,0,0">
+                        <TextBlock Text="{Binding MensajeEstado}"
+                                   Foreground="DarkGreen" FontStyle="Italic" FontSize="11"/>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Cálculo de Valor Zonal" DataContext="{Binding ValorZonal}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <!-- Filtros + radio + Consultar -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Label Lote a Valorar -->
+                        <RowDefinition Height="100"/>
+                        <!-- DataGrid Lote a Valorar (1 fila) -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Botón Cargar Muestras -->
+                        <RowDefinition Height="2*"/>
+                        <!-- DataGrid Lote Tipo -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Botón Calcular -->
+                        <RowDefinition Height="2*"/>
+                        <!-- DataGrid Resultados -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Estadísticas -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Observaciones + Guardar -->
+                    </Grid.RowDefinitions>
+
+                    <!-- FILA 0: Filtros de zona + Radio Rural/Urbano + Consultar -->
+                    <Border Grid.Row="0" Padding="4,4" Background="White"
+                            BorderBrush="LightGray" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="60"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Text="Provincia:" VerticalAlignment="Center" FontSize="11"/>
+                            <ComboBox Grid.Column="1" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Provincias}"
+                                      SelectedItem="{Binding ProvinciaSeleccionada}"/>
+
+                            <TextBlock Grid.Column="2" Text="Cantón:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="3" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Cantones}"
+                                      SelectedItem="{Binding CantonSeleccionado}"/>
+
+                            <TextBlock Grid.Column="4" Text="Distrito:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="5" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Distritos}"
+                                      SelectedItem="{Binding DistritoSeleccionado}"/>
+
+                            <TextBlock Grid.Column="6" Text="Zona Homogénea:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="7" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding ZonasHomogeneas}"
+                                      SelectedItem="{Binding ZonaHomogeneaSeleccionada}"/>
+
+                            <Button Grid.Column="8" Content="Agregar" Padding="10,3" Margin="6,2,4,2" FontSize="11"
+                                    Command="{Binding AgregarZonaCommand}"
+                                    ToolTip="Agrega la zona seleccionada a la lista de Lote a Valorar."/>
+
+                            <!-- Radio buttons Rural / Urbano + sub-zona U??/U?? si dual -->
+                            <StackPanel Grid.Column="9" VerticalAlignment="Center" Margin="6,0,4,0">
+                                <RadioButton Content="Rural" FontSize="11" Margin="0,1"
+                                             GroupName="TipoZonaVZ"
+                                             IsChecked="{Binding TipoZonaSeleccionado,
+                                                 Converter={StaticResource StringEqualsConverter},
+                                                 ConverterParameter='2 - Rural'}"/>
+                                <RadioButton Content="Urbano" FontSize="11" Margin="0,1"
+                                             GroupName="TipoZonaVZ"
+                                             IsChecked="{Binding TipoZonaSeleccionado,
+                                                 Converter={StaticResource StringEqualsConverter},
+                                                 ConverterParameter='1 - Urbano'}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0"
+                                            Visibility="{Binding EsZonaDual, Converter={StaticResource BoolToVis}}"
+                                            IsEnabled="{Binding TipoZonaSeleccionado,
+                                                Converter={StaticResource StringEqualsConverter},
+                                                ConverterParameter='1 - Urbano'}">
+                                    <RadioButton Content="{Binding SubZona1}" FontSize="11" Margin="0,0,8,0"
+                                                 GroupName="SubZonaVZ"
+                                                 IsChecked="{Binding IndiceSubZona,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter=0}"/>
+                                    <RadioButton Content="{Binding SubZona2}" FontSize="11"
+                                                 GroupName="SubZonaVZ"
+                                                 IsChecked="{Binding IndiceSubZona,
+                                                     Converter={StaticResource StringEqualsConverter},
+                                                     ConverterParameter=1}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- FILA 1: Label "Lote a Valorar:" -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="4,4,0,1">
+                        <TextBlock Text="Lote a Valorar:" FontWeight="Bold" FontSize="11"/>
+                        <TextBlock Text="  (click derecho sobre una fila para Quitar)"
+                                   FontSize="10" Foreground="Gray" FontStyle="Italic"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- FILA 2: DataGrid Lote a Valorar (editable — soporta múltiples zonas agregadas) -->
+                    <DataGrid Grid.Row="2" Margin="4,0,4,2"
+                              ItemsSource="{Binding LotesAgregados}"
+                              SelectedItem="{Binding LoteSeleccionadoEnLista}"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False" IsReadOnly="False"
+                              HeadersVisibility="Column" FontSize="11"
+                              GridLinesVisibility="All"
+                              SelectionMode="Single"
+                              HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Quitar zona" Command="{Binding QuitarZonaCommand}"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Zona"        Width="110" Binding="{Binding ZonaConcatenada}" IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Area Lote"   Width="80"  Binding="{Binding Area,        StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Frente Lote" Width="80"  Binding="{Binding Frente,      StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Regularidad" Width="80"  Binding="{Binding Regularidad, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Pendiente"   Width="75"  Binding="{Binding Pendiente,   StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Nivel"       Width="60"  Binding="{Binding Nivel,       StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Tipo de Vía" Width="80"  Binding="{Binding CodTipovia, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Servicios 1" Width="80"  Binding="{Binding Servicios1, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Servicios 2" Width="80"  Binding="{Binding Servicios2, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Ubicación"   Width="*"   Binding="{Binding CodTipoUbicacionManzana, UpdateSourceTrigger=LostFocus}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- FILA 3: Botón Cargar Muestras -->
+                    <Button Grid.Row="3" Content="Cargar Muestras"
+                            HorizontalAlignment="Center"
+                            Padding="20,4" Margin="0,4"
+                            Command="{Binding CalcularDesdeFinalesCommand}"/>
+
+                    <!-- FILA 4: DataGrid "Lote Tipo" (muestras con datos físicos) -->
+                    <Grid Grid.Row="4" Margin="4,0,4,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Lote Tipo:" FontWeight="Bold" FontSize="11" Margin="0,2,0,1"/>
+                        <DataGrid Grid.Row="1"
+                                  ItemsSource="{Binding Muestras}"
+                                  AutoGenerateColumns="False"
+                                  CanUserAddRows="False" IsReadOnly="False"
+                                  HeadersVisibility="Column" FontSize="11"
+                                  GridLinesVisibility="All"
+                                  HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="No Incluir"           Width="70"
+                                                        Binding="{Binding Incluir,
+                                                            Converter={StaticResource InvertBoolConverter},
+                                                            UpdateSourceTrigger=PropertyChanged}"/>
+                                <DataGridTextColumn    Header="Concatenado"           Width="90"  Binding="{Binding Concatenado}"                           IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="N° Muestra"            Width="75"  Binding="{Binding NuMuestra}"                             IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Tipo Lote a Valorar"   Width="120" Binding="{Binding TipoZona}"                              IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Residencial o Comercial" Width="140" Binding="{Binding UsoInmueble}"                         IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Área del Lote"         Width="80"  Binding="{Binding AreaLote,      StringFormat=F2}"        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Frente"                Width="65"  Binding="{Binding FrenteLote,    StringFormat=F2}"        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Reg."                  Width="60"  Binding="{Binding RegLote,       StringFormat=F2}"        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Pendiente"             Width="70"  Binding="{Binding PendienteLote, StringFormat=F2}"        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Nivel"                 Width="60"  Binding="{Binding NivelLote,     StringFormat=F2}"        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Vía"                   Width="50"  Binding="{Binding ViaLote}"                               IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="S1"                    Width="45"  Binding="{Binding Servicios1Lote}"                        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="S2"                    Width="45"  Binding="{Binding Servicios2Lote}"                        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Ubic."                 Width="55"  Binding="{Binding UbicacionLote}"                         IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Clase Suelo"           Width="80"  Binding="{Binding ClaseSueloLote}"                        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Hidrología"            Width="*"   Binding="{Binding HidrologiaLote}"                        IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+
+                    <!-- FILA 5: Botón Calcular -->
+                    <Button Grid.Row="5" Content="Calcular"
+                            HorizontalAlignment="Center"
+                            Padding="20,4" Margin="0,4"
+                            Command="{Binding CalcularValorCommand}"/>
+
+                    <!-- FILA 6: DataGrid "Resultados" (factores calculados) — solo visible tras Calcular -->
+                    <Grid Grid.Row="6" Margin="4,0,4,0"
+                          Visibility="{Binding MostrarResultados, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Resultados:" FontWeight="Bold" FontSize="11" Margin="0,2,0,1"/>
+                        <DataGrid Grid.Row="1"
+                                  ItemsSource="{Binding MuestrasResultado}"
+                                  AutoGenerateColumns="False"
+                                  CanUserAddRows="False" IsReadOnly="True"
+                                  HeadersVisibility="Column" FontSize="11"
+                                  GridLinesVisibility="All"
+                                  HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="N_Muestra"              Width="70"  Binding="{Binding NuMuestra}"/>
+                                <DataGridTextColumn Header="Valor Investigación Lote" Width="130" Binding="{Binding ValorInvestigacionLote, StringFormat=N2}"/>
+                                <DataGridTextColumn Header="Factor de Ajuste Total" Width="120" Binding="{Binding FactorAjusteTotal,       StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Valor Ajustado"         Width="100" Binding="{Binding ValorAjustado,           StringFormat=N2}"/>
+                                <DataGridTextColumn Header="Factor de Área"         Width="90"  Binding="{Binding FactorPorArea,           StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Área Aj."        Width="95"  Binding="{Binding FactorPorAreaAjustado,   StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor de Frente"       Width="95"  Binding="{Binding FactorFrente,            StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor de Regularidad"  Width="120" Binding="{Binding FactorRegularidad,       StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Pendiente"       Width="105" Binding="{Binding FactorPendiente,         StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Nivel"           Width="85"  Binding="{Binding FactorNivel,             StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Tipo Vía"        Width="95"  Binding="{Binding FactorTipoVia,           StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Servicios 1"     Width="105" Binding="{Binding FactorServicios1,        StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Servicios 2"     Width="105" Binding="{Binding FactorServicios2,        StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Ubicación"       Width="100" Binding="{Binding FactorUbicacion,         StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Clase Suelo"     Width="110" Binding="{Binding FactorClaseSuelo,        StringFormat=F4}"/>
+                                <DataGridTextColumn Header="Factor Hidrología"      Width="*"   Binding="{Binding FactorHidrologia,        StringFormat=F4}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+
+                    <!-- FILA 7: Estadísticas (igual al original: 3 filas x 3 columnas) — solo visible tras Calcular -->
+                    <Border Grid.Row="7" Padding="8,6" Background="White"
+                            BorderBrush="LightGray" BorderThickness="0,1,0,0" Margin="0,4,0,0"
+                            Visibility="{Binding MostrarResultados, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Fila 1 -->
+                            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Promedio:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="100" IsReadOnly="True" FontSize="11"
+                                         Text="{Binding PromedioAjustado, StringFormat=N2}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Límite Inferior:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="100" IsReadOnly="True" FontSize="11"
+                                         Text="{Binding LimInferior, StringFormat=N2}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Valor Adoptado:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="100" FontSize="11" FontWeight="Bold" Foreground="DarkBlue"
+                                         Text="{Binding ValorZonal, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=N2}"/>
+                            </StackPanel>
+
+                            <!-- Fila 2 -->
+                            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Desviación Estándar:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="100" IsReadOnly="True" FontSize="11"
+                                         Text="{Binding DesviacionAjustada, StringFormat=N2}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Límite Superior:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="100" IsReadOnly="True" FontSize="11"
+                                         Text="{Binding LimSuperior, StringFormat=N2}"/>
+                            </StackPanel>
+
+                            <!-- Fila 3 -->
+                            <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Coeficiente de Variación:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="80" IsReadOnly="True" FontSize="11"
+                                         Text="{Binding CoefVarAjustado, StringFormat=N2}"/>
+                                <TextBlock Text="%" VerticalAlignment="Center" Margin="2,0,0,0" FontSize="11"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="Cantidad de Datos:" VerticalAlignment="Center" Width="110" FontSize="11"/>
+                                <TextBox Width="100" IsReadOnly="True" FontSize="11"
+                                         Text="{Binding CantMuestrasIncluidas}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- FILA 8: Observaciones (multilínea) + barra inferior con estado y Guardar -->
+                    <Border Grid.Row="8" Padding="6,4" Background="#F5F5F5"
+                            BorderBrush="LightGray" BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Cabecera: Label + botón Ver Observaciones -->
+                            <Grid Grid.Row="0" Margin="0,0,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Observaciones:" FontWeight="Bold" FontSize="11"
+                                           VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Content="Ver Observaciones"
+                                        Padding="10,3" FontSize="11"
+                                        Command="{Binding VerObservacionesCommand}"
+                                        ToolTip="Abre el diálogo de selección de observaciones predefinidas (tipo Singular/Plural)."/>
+                            </Grid>
+
+                            <!-- Área multilínea -->
+                            <TextBox Grid.Row="1"
+                                     Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
+                                     Height="90" AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Margin="0,0,0,4" FontSize="11"/>
+
+                            <!-- Barra inferior: estado + Guardar -->
+                            <Grid Grid.Row="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding MensajeEstado}"
+                                           Foreground="DarkGreen" FontStyle="Italic" FontSize="11"
+                                           VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Margin="0,0,8,0"/>
+                                <Button Grid.Column="1" Content="Guardar"
+                                        Padding="16,4" FontWeight="SemiBold" FontSize="11"
+                                        Command="{Binding GuardarCommand}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Reportes" DataContext="{Binding Reportes}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <!-- Filtros cascada -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Título -->
+                        <RowDefinition Height="*"/>
+                        <!-- Lista de reportes -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Estado -->
+                    </Grid.RowDefinitions>
+
+                    <!-- FILA 0: Provincia, Cantón, Distrito, Zona Homogénea -->
+                    <Border Grid.Row="0" Padding="6,5" Background="White"
+                            BorderBrush="LightGray" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="60"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Provincia:" VerticalAlignment="Center" FontSize="11"/>
+                            <ComboBox Grid.Column="1" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Provincias}"
+                                      SelectedItem="{Binding ProvinciaSeleccionada}"/>
+                            <TextBlock Grid.Column="2" Text="Cantón:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="3" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Cantones}"
+                                      SelectedItem="{Binding CantonSeleccionado}"/>
+                            <TextBlock Grid.Column="4" Text="Distrito:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="5" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding Distritos}"
+                                      SelectedItem="{Binding DistritoSeleccionado}"/>
+                            <TextBlock Grid.Column="6" Text="Zona Homogénea:" VerticalAlignment="Center" FontSize="11" Margin="4,0,0,0"/>
+                            <ComboBox Grid.Column="7" Margin="2,1" FontSize="11"
+                                      ItemsSource="{Binding ZonasHomogeneas}"
+                                      SelectedItem="{Binding ZonaHomogeneaSeleccionada}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- FILA 1: Título -->
+                    <TextBlock Grid.Row="1" Text="Seleccione para generar los reportes:"
+                               FontWeight="Bold" FontSize="11"
+                               Margin="10,8,0,4"/>
+
+                    <!-- FILA 2: Lista de botones de reporte -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="10,4,10,10">
+
+                            <!-- Separador visual entre reportes -->
+                            <StackPanel.Resources>
+                                <Style TargetType="Border" x:Key="ReporteRow">
+                                    <Setter Property="BorderBrush" Value="LightGray"/>
+                                    <Setter Property="BorderThickness" Value="1"/>
+                                    <Setter Property="CornerRadius" Value="3"/>
+                                    <Setter Property="Padding" Value="10,8"/>
+                                    <Setter Property="Margin" Value="0,0,0,8"/>
+                                    <Setter Property="Background" Value="#FAFAFA"/>
+                                </Style>
+                            </StackPanel.Resources>
+
+                            <!-- REPORTE 2: General de Muestras -->
+                            <Border Style="{StaticResource ReporteRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="Reporte General Muestras"
+                                            Padding="10,5" HorizontalAlignment="Left"
+                                            Command="{Binding GenerarReporteGeneralMuestrasCommand}"/>
+                                    <TextBlock Grid.Column="1" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" FontSize="11" Foreground="#444"
+                                               TextWrapping="Wrap"
+                                               Text="Reporte que genera un Excel con todas las muestras asociadas a una Provincia, Cantón, Distrito y Zona específica."/>
+                                </Grid>
+                            </Border>
+
+                            <!-- REPORTE 4: Mapa de Valores -->
+                            <Border Style="{StaticResource ReporteRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="Reporte Mapa de Valores"
+                                            Padding="10,5" HorizontalAlignment="Left"
+                                            Command="{Binding GenerarReporteMapaValoresCommand}"/>
+                                    <TextBlock Grid.Column="1" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" FontSize="11" Foreground="#444"
+                                               TextWrapping="Wrap"
+                                               Text="Reporte que genera una matríz de Excel con los datos asociados a los cálculos realizados para el Valor Zonal, determinado por una Provincia, Cantón, Distrito."/>
+                                </Grid>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- FILA 3: Estado -->
+                    <Border Grid.Row="3" Padding="10,5" Background="#F5F5F5"
+                            BorderBrush="LightGray" BorderThickness="0,1,0,0">
+                        <TextBlock Text="{Binding MensajeEstado}"
+                                   FontStyle="Italic" FontSize="11"
+                                   Foreground="DarkGreen" TextWrapping="Wrap"/>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+        </TabControl>
+    </Grid>
+</UserControl>

@@ -1,0 +1,985 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ArcGIS.Desktop.Framework.Threading.Tasks;
+using ArcGIS.Desktop.Mapping;
+using ArcGIS.Desktop.Mapping.Events;
+using ONT_Hacienda_Pro.AccesoDatos;
+using ONT_Hacienda_Pro.Core;
+using ONT_Hacienda_Pro.Objetos;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace ONT_Hacienda_Pro.UI.ViewModels
+{
+    public partial class MuestraViewModel : ObservableObject
+    {
+        // ===============================================================
+        //  FILTROS SUPERIORES (Provincia / Cantón / Distrito / Zona)
+        // ===============================================================
+        [ObservableProperty] private ObservableCollection<string> _provincias = new();
+        [ObservableProperty] private ObservableCollection<string> _cantones = new();
+        [ObservableProperty] private ObservableCollection<string> _distritos = new();
+        [ObservableProperty] private ObservableCollection<string> _zonasHomogeneas = new();
+
+        [ObservableProperty] private string _provinciaSeleccionada;
+        [ObservableProperty] private string _cantonSeleccionado;
+        [ObservableProperty] private string _distritoSeleccionado;
+        [ObservableProperty] private string _zonaHomogeneaSeleccionada;
+        [ObservableProperty] private DateTime? _fechaFiltro = null;
+
+        // ===============================================================
+        //  LISTA DE MUESTRAS + NAVEGACIÓN
+        // ===============================================================
+        [ObservableProperty] private ObservableCollection<Muestra> _listaMuestras = new();
+        [ObservableProperty] private int _indiceActual = -1;
+        [ObservableProperty] private Muestra _muestraActual;
+        [ObservableProperty] private string _textoNavegacion = "0 de 0";
+
+        // Campos de búsqueda directa
+        [ObservableProperty] private string _zonaHBusqueda;
+        [ObservableProperty] private string _numeroMuestraBusqueda;
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(NumeroMuestraReadOnly))]
+        private bool _crearMuestra;
+        [ObservableProperty] private bool _activarSeleccionMapa;
+        [ObservableProperty] private string _irAMuestra;
+
+        // El # de muestra solo es editable en modo "Crear Muestra" (nueva); al navegar
+        // muestras existentes queda de solo lectura, igual que el legacy.
+        public bool NumeroMuestraReadOnly => !CrearMuestra;
+
+        // Habilita/deshabilita los checkboxes de servicios urbanos (Acera/Cordón).
+        // En zona rural se deshabilitan, igual al legacy cmbTbTipoZona_SelectedIndexChanged.
+        [ObservableProperty] private bool _serviciosUrbanosHabilitados = true;
+
+        // Bloqueo por estado: si CondicionMuestra == "3" se deshabilita un conjunto de
+        // campos físicos/valuación (Hidrología, Regularidad, Frente, Área, TipoZona,
+        // UsoInmueble, TipoVía, Nivel, Ubicación, Pendiente). Igual al legacy
+        // CargarDatosMuestra (PostProceso.cs:989-1015).
+        [ObservableProperty] private bool _habilitadoPorCondicion = true;
+
+        // ===============================================================
+        //  CONSTRUCCIONES de la muestra actual
+        // ===============================================================
+        [ObservableProperty]
+        private ObservableCollection<Construccion> _construcciones = new();
+
+        // Nombres resueltos desde DISTRITOS según los códigos de la muestra actual
+        [ObservableProperty] private string _nombreProvinciaActual = "";
+        [ObservableProperty] private string _nombreCantonActual    = "";
+        [ObservableProperty] private string _nombreDistritoActual  = "";
+
+        // Dominios cargados desde la GDB — se usan en ComboBoxes del formulario
+        [ObservableProperty] private Dictionary<string, string> _tiposZona         = new();
+        [ObservableProperty] private Dictionary<string, string> _usoInmueble       = new();
+        [ObservableProperty] private Dictionary<string, string> _tiposVia          = new();
+        [ObservableProperty] private Dictionary<string, string> _tiposMuestra      = new();
+        [ObservableProperty] private Dictionary<string, string> _condicionesMuestra = new();
+        [ObservableProperty] private Dictionary<string, string> _naturalezas        = new();
+        [ObservableProperty] private Dictionary<string, string> _usoTierra          = new();
+        [ObservableProperty] private Dictionary<string, string> _ubicacionLote      = new();
+
+        // ===============================================================
+        //  ESTADO
+        // ===============================================================
+        [ObservableProperty] private string _mensajeEstado;
+        [ObservableProperty] private bool _estaOcupado;
+
+        // ===============================================================
+        //  INICIALIZACIÓN
+        // ===============================================================
+        public MuestraViewModel()
+        {
+            ActiveMapViewChangedEvent.Subscribe(OnActiveMapViewChanged);
+            if (MapView.Active != null)
+                DispararCargaInicial();
+        }
+
+        private void OnActiveMapViewChanged(ActiveMapViewChangedEventArgs args)
+        {
+            if (args.IncomingView != null)
+                DispararCargaInicial();
+        }
+
+        private void DispararCargaInicial()
+        {
+            _ = CargarProvinciasAsync();
+            _ = CargarDominiosAsync();
+        }
+
+        private async Task CargarDominiosAsync()
+        {
+            try
+            {
+                var gdb  = await AppDbContext.TryObtenerConexionAsync();
+                if (gdb == null) return; // mapa todavía no listo — reintentará al próximo evento
+                var repo = new RepositorioCatalogos(gdb);
+
+                TiposZona          = await repo.ObtenerValoresDominioAsync("TIPOZONA_1");
+                UsoInmueble        = await repo.ObtenerValoresDominioAsync("USOINMUEBLE");
+                TiposVia           = await repo.ObtenerValoresDominioAsync("TIPO_VIA");
+                TiposMuestra       = await repo.ObtenerValoresDominioAsync("TIPOMUESTRA");
+                CondicionesMuestra = await repo.ObtenerValoresDominioAsync("EstadoMuestra");
+                Naturalezas        = await repo.ObtenerValoresDominioAsync("Naturaleza");
+                UsoTierra          = await repo.ObtenerValoresDominioAsync("USODELATIERRA");
+                UbicacionLote      = await repo.ObtenerValoresDominioAsync("UBICACION_LOTE");
+            }
+            catch { }
+        }
+
+        // ===============================================================
+        //  CARGA EN CASCADA (Provincia → Cantón → Distrito → Zona)
+        // ===============================================================
+        private async Task CargarProvinciasAsync()
+        {
+            try
+            {
+                var gdb = await AppDbContext.TryObtenerConexionAsync();
+                if (gdb == null) return; // mapa todavía no listo
+                var repo = new RepositorioCatalogos(gdb);
+                var datos = await repo.ObtenerProvinciasAsync();
+
+                Provincias.Clear();
+                if (datos != null)
+                    foreach (var kvp in datos)
+                        Provincias.Add(kvp.Value);
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error cargando provincias: {ex.Message}";
+            }
+        }
+
+        partial void OnProvinciaSeleccionadaChanged(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            _ = CargarCantonesAsync(value.Split('-')[0]);
+        }
+
+        private async Task CargarCantonesAsync(string codProvincia)
+        {
+            try
+            {
+                Cantones.Clear();
+                Distritos.Clear();
+                ZonasHomogeneas.Clear();
+
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioCatalogos(gdb);
+                var datos = await repo.ObtenerCantonesAsync(codProvincia);
+
+                if (datos != null)
+                    foreach (var kvp in datos)
+                        Cantones.Add(kvp.Value);
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error cargando cantones: {ex.Message}";
+            }
+        }
+
+        partial void OnCantonSeleccionadoChanged(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            string codProv = ProvinciaSeleccionada?.Split('-')[0] ?? "";
+            string codCant = value.Split('-')[0];
+            _ = CargarDistritosAsync(codProv, codCant);
+        }
+
+        private async Task CargarDistritosAsync(string codProv, string codCant)
+        {
+            try
+            {
+                Distritos.Clear();
+                ZonasHomogeneas.Clear();
+
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioCatalogos(gdb);
+                var datos = await repo.ObtenerDistritosAsync(codProv, codCant);
+
+                if (datos != null)
+                    foreach (var kvp in datos)
+                        Distritos.Add(kvp.Value);
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error cargando distritos: {ex.Message}";
+            }
+        }
+
+        partial void OnDistritoSeleccionadoChanged(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            string codProv = ProvinciaSeleccionada?.Split('-')[0] ?? "";
+            string codCant = CantonSeleccionado?.Split('-')[0] ?? "";
+            string codDist = value.Split('-')[0];
+            _ = CargarZonasAsync(codProv, codCant, codDist);
+        }
+
+        private async Task CargarZonasAsync(string codProv, string codCant, string codDist)
+        {
+            try
+            {
+                ZonasHomogeneas.Clear();
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioCatalogos(gdb);
+                var datos = await repo.ObtenerZonasHomogeneasAsync(codProv, codCant, codDist);
+
+                if (datos != null)
+                    foreach (var kvp in datos)
+                    {
+                        string valor = kvp.Value?.Trim();
+                        if (!string.IsNullOrEmpty(valor))
+                            ZonasHomogeneas.Add(valor);
+                    }
+
+                MensajeEstado = ZonasHomogeneas.Count == 0
+                    ? $"Sin zonas para {codProv}-{codCant}-{codDist}"
+                    : $"{ZonasHomogeneas.Count} zonas cargadas";
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error cargando zonas: {ex.Message} | InnerEx: {ex.InnerException?.Message}";
+            }
+        }
+
+        // ===============================================================
+        //  CONSULTAR — carga las muestras del distrito/zona seleccionados
+        // ===============================================================
+        [RelayCommand]
+        private async Task ConsultarAsync()
+        {
+            EstaOcupado = true;
+            MensajeEstado = "";
+
+            try
+            {
+                string codProv = string.IsNullOrEmpty(ProvinciaSeleccionada) ? null : ProvinciaSeleccionada.Split('-')[0];
+                string codCant = string.IsNullOrEmpty(CantonSeleccionado)    ? null : CantonSeleccionado.Split('-')[0];
+                string codDist = string.IsNullOrEmpty(DistritoSeleccionado)  ? null : DistritoSeleccionado.Split('-')[0];
+                string codZona = string.IsNullOrEmpty(ZonaHomogeneaSeleccionada) ? null : ZonaHomogeneaSeleccionada;
+
+                // Consulta estricta, igual al legacy (btnConsultar_Click:1084): exige
+                // provincia + cantón + distrito seleccionados.
+                if (codProv == null || codCant == null || codDist == null)
+                {
+                    MensajeEstado = "Seleccioná provincia, cantón y distrito para consultar.";
+                    return;
+                }
+
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioMuestras(gdb);
+
+                // Fuente según el rol, igual al legacy (btnConsultar_Click:1088):
+                // r_poscampo revisa/corrige MuestrasCampo; el valuador trabaja sobre
+                // MuestrasFinal. (El Guardar ya ramifica igual, líneas 376-377.)
+                var muestras = SesionApp.EsUsuarioPoscampo
+                    ? await repo.ObtenerMuestrasCampoAsync(codProv, codCant, codDist, codZona)
+                    : await repo.ObtenerMuestrasFinalAsync(codProv, codCant, codDist, codZona);
+
+                // Extraer nombres descriptivos de los combos seleccionados
+                string nomProv = ExtraerNombre(ProvinciaSeleccionada);
+                string nomCant = ExtraerNombre(CantonSeleccionado);
+                string nomDist = ExtraerNombre(DistritoSeleccionado);
+
+                ListaMuestras.Clear();
+                if (muestras != null)
+                    foreach (var m in muestras)
+                    {
+                        m.NombreProvincia = nomProv;
+                        m.NombreCanton    = nomCant;
+                        m.NombreDistrito  = nomDist;
+                        ListaMuestras.Add(m);
+                    }
+
+                IndiceActual = ListaMuestras.Count > 0 ? 0 : -1;
+
+                MensajeEstado = ListaMuestras.Count == 0
+                    ? "No se encontraron muestras."
+                    : $"{ListaMuestras.Count} muestra(s) cargada(s).";
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error: {ex.Message}";
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+        }
+
+        // ===============================================================
+        //  BUSCAR — por Zona H + número de muestra
+        // ===============================================================
+        [RelayCommand]
+        private async Task BuscarAsync()
+        {
+            if (string.IsNullOrEmpty(ZonaHBusqueda) || string.IsNullOrEmpty(NumeroMuestraBusqueda))
+            {
+                MensajeEstado = "Ingrese Zona H y número de muestra.";
+                return;
+            }
+
+            EstaOcupado = true;
+            MensajeEstado = "";
+
+            try
+            {
+                string codProv = ProvinciaSeleccionada?.Split('-')[0] ?? "";
+                string codCant = CantonSeleccionado?.Split('-')[0] ?? "";
+                string codDist = DistritoSeleccionado?.Split('-')[0] ?? "";
+                // Normaliza los combos de la tabla Distritos nueva (acumulativos "601"/"60103")
+                // al concatenado canónico prov(1)+cant(2)+dist(2) = 5 chars. Idempotente para ONT.
+                string concatenado = UbicacionCodigo.Concatenado(codProv, codCant, codDist);
+
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioMuestras(gdb);
+                // Tabla según el rol, coherente con Consultar: poscampo busca en
+                // MuestrasCampo; el valuador en MuestrasFinal.
+                var muestra = await repo.ObtenerMuestraEspecificaAsync(
+                    concatenado, ZonaHBusqueda, NumeroMuestraBusqueda,
+                    esFinal: !SesionApp.EsUsuarioPoscampo);
+
+                if (muestra == null)
+                {
+                    MensajeEstado = "Muestra no encontrada.";
+                    return;
+                }
+
+                // Si ya está en la lista, navegar; si no, reemplazar la lista
+                int idx = -1;
+                for (int i = 0; i < ListaMuestras.Count; i++)
+                {
+                    if (ListaMuestras[i].NumeroMuestra == muestra.NumeroMuestra)
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+
+                if (idx >= 0)
+                {
+                    IndiceActual = idx;
+                }
+                else
+                {
+                    ListaMuestras.Clear();
+                    ListaMuestras.Add(muestra);
+                    IndiceActual = 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error: {ex.Message}";
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+        }
+
+        // ===============================================================
+        //  GUARDAR — actualiza la muestra actual en la geodatabase
+        // ===============================================================
+        [RelayCommand]
+        private async Task GuardarAsync()
+        {
+            if (MuestraActual == null)
+            {
+                MensajeEstado = "No hay muestra seleccionada para guardar.";
+                return;
+            }
+
+            EstaOcupado = true;
+            MensajeEstado = "";
+
+            try
+            {
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioMuestras(gdb);
+
+                // En zona rural los servicios urbanos no aplican: se persisten como
+                // -1 / null, igual al legacy btnCrearMuestra_Click (PostProceso.cs:5601).
+                NeutralizarServiciosSiRural(MuestraActual);
+
+                if (CrearMuestra)
+                {
+                    // Muestra nueva de cero → 3 capas (Campo + Poscampo + Final), igual al
+                    // legacy ActualizarMuestraFinal(nueva=true) ("se debe guardar en las 3 capas").
+                    if (MuestraActual.NumeroMuestra <= 0)
+                    {
+                        MensajeEstado = "Ingresá un número de muestra válido antes de guardar.";
+                        return;
+                    }
+
+                    bool okNueva = await repo.ProcesarActualizacionMuestraFinalAsync(MuestraActual, esNuevaMuestra: true);
+                    if (okNueva)
+                    {
+                        await GuardarConstruccionesAsync();         // igual al legacy: guarda construcciones tras la muestra
+                        ListaMuestras.Add(MuestraActual);
+                        CrearMuestra = false;                       // sale del modo crear
+                        IndiceActual = ListaMuestras.Count - 1;     // navega a la recién creada
+                        MensajeEstado = "Muestra creada correctamente.";
+                    }
+                    else
+                    {
+                        MensajeEstado = "No se pudo crear la muestra.";
+                    }
+                    return;
+                }
+
+                // Muestra existente → Final SIEMPRE; y si es poscampo, además Poscampo
+                // (legacy ActualizarMuestraFinal:1373-1378: Store en Final + if EsPoscampo →
+                // ActualizarMuestraPoscampo).
+                bool ok = await repo.ActualizarMuestraGeneralAsync(MuestraActual, SesionApp.CapaFinal);
+                if (ok && SesionApp.EsUsuarioPoscampo)
+                    await repo.ActualizarMuestraPoscampoAsync(MuestraActual);
+                if (ok) await GuardarConstruccionesAsync();   // igual al legacy: if (GuardarMuestra()) GuardarConstrucciones()
+
+                MensajeEstado = ok ? "Muestra guardada correctamente." : "No se pudo guardar la muestra.";
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MensajeEstado = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error al guardar: {ex.Message}";
+            }
+            finally
+            {
+                EstaOcupado = false;
+            }
+        }
+
+        // ===============================================================
+        //  NAVEGACIÓN — ◀◀ ◀ ▶ ▶▶
+        // ===============================================================
+        partial void OnIndiceActualChanged(int value)
+        {
+            if (value >= 0 && value < ListaMuestras.Count)
+            {
+                MuestraActual = ListaMuestras[value];
+                TextoNavegacion = $"{value + 1} de {ListaMuestras.Count}";
+                ActualizarHabilitacionServicios();
+                AplicarBloqueoPorCondicion();
+                OnPropertyChanged(nameof(TipoZonaSeleccionado));
+                OnPropertyChanged(nameof(CondicionMuestraSeleccionada));
+                RefrescarOferta();
+                RefrescarImagenes();
+                _ = CargarNombresUbicacionAsync();
+                _ = CargarConstruccionesAsync();
+            }
+            else
+            {
+                MuestraActual = null;
+                NombreProvinciaActual = "";
+                NombreCantonActual    = "";
+                NombreDistritoActual  = "";
+                TextoNavegacion = "0 de 0";
+                Construcciones.Clear();
+                ServiciosUrbanosHabilitados = true;
+                OnPropertyChanged(nameof(TipoZonaSeleccionado));
+            }
+        }
+
+        private async Task CargarNombresUbicacionAsync()
+        {
+            if (MuestraActual == null) return;
+            try
+            {
+                var gdb  = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioCatalogos(gdb);
+                var (prov, cant, dist) = await repo.ObtenerNombresUbicacionAsync(
+                    MuestraActual.CodigoProvincia,
+                    MuestraActual.CodigoCanton,
+                    MuestraActual.CodigoDistrito);
+
+                NombreProvinciaActual = prov;
+                NombreCantonActual    = cant;
+                NombreDistritoActual  = dist;
+            }
+            catch { }
+        }
+
+        // Cuando el usuario escribe un número en "Ir a la muestra"
+        partial void OnIrAMuestraChanged(string value)
+        {
+            if (string.IsNullOrEmpty(value) || !long.TryParse(value, out long num)) return;
+
+            for (int i = 0; i < ListaMuestras.Count; i++)
+            {
+                if (ListaMuestras[i].NumeroMuestra == num)
+                {
+                    IndiceActual = i;
+                    return;
+                }
+            }
+            MensajeEstado = $"Muestra #{num} no está en la lista actual. Usá Buscar.";
+        }
+
+        // ===============================================================
+        //  CREAR MUESTRA — checkbox "Crear Muestra"
+        //  Réplica de chkMuestraNueva_CheckedChanged (PostProceso.cs:5720):
+        //  al activar, pre-carga prov/cant/dist/zona desde los filtros de arriba y
+        //  deja un formulario en blanco para una muestra nueva. El Guardar la inserta.
+        // ===============================================================
+        partial void OnCrearMuestraChanged(bool value)
+        {
+            if (value)
+            {
+                // Normaliza a segmentos puros: esta muestra NUEVA se insertará con estos
+                // códigos en CODIGO_PROVINCIA/CANTON/DISTRITO, que deben ser segmentos
+                // (no los acumulativos "601"/"60103" de la tabla Distritos nueva). ONT: idempotente.
+                string codProv = string.IsNullOrEmpty(ProvinciaSeleccionada) ? null : UbicacionCodigo.Provincia(ProvinciaSeleccionada.Split('-')[0]);
+                string codCant = string.IsNullOrEmpty(CantonSeleccionado)    ? null : UbicacionCodigo.Segmento(CantonSeleccionado.Split('-')[0]);
+                string codDist = string.IsNullOrEmpty(DistritoSeleccionado)  ? null : UbicacionCodigo.Segmento(DistritoSeleccionado.Split('-')[0]);
+                string codZona = ZonaHomogeneaSeleccionada;
+
+                if (codProv == null || codCant == null || codDist == null || string.IsNullOrEmpty(codZona))
+                {
+                    MensajeEstado = "Seleccioná provincia, cantón, distrito y zona antes de crear una muestra.";
+                    _crearMuestra = false;          // revertir sin re-disparar
+                    OnPropertyChanged(nameof(CrearMuestra));
+                    OnPropertyChanged(nameof(NumeroMuestraReadOnly));
+                    return;
+                }
+
+                IndiceActual = -1;                  // desengancha de la lista (limpia MuestraActual)
+                MuestraActual = new Muestra
+                {
+                    CodigoProvincia = codProv,
+                    CodigoCanton    = codCant,
+                    CodigoDistrito  = codDist,
+                    CodZonah        = codZona.ToUpperInvariant(),
+                    Anno            = DateTime.Now.Year.ToString()
+                };
+                NombreProvinciaActual = ExtraerNombre(ProvinciaSeleccionada);
+                NombreCantonActual    = ExtraerNombre(CantonSeleccionado);
+                NombreDistritoActual  = ExtraerNombre(DistritoSeleccionado);
+                Construcciones.Clear();
+                ActualizarHabilitacionServicios();
+                AplicarBloqueoPorCondicion();
+                OnPropertyChanged(nameof(TipoZonaSeleccionado));
+                OnPropertyChanged(nameof(CondicionMuestraSeleccionada));
+                RefrescarOferta();
+                RefrescarImagenes();
+                TextoNavegacion = "Nueva";
+                MensajeEstado = "Modo nueva muestra: ingresá el # de muestra y los datos, luego Guardar.";
+            }
+            else
+            {
+                // Volver a la navegación de la lista
+                IndiceActual = ListaMuestras.Count > 0 ? 0 : -1;
+            }
+        }
+
+        // ===============================================================
+        //  TIPO ZONA — ruteado por el VM para reaccionar en vivo al cambio,
+        //  ya que Muestra no implementa INotifyPropertyChanged. Réplica de
+        //  cmbTbTipoZona_SelectedIndexChanged (PostProceso.cs:5048): urbano →
+        //  Servicios1=1 y habilita servicios urbanos; rural → Servicios1=-1 y los
+        //  deshabilita.
+        // ===============================================================
+        public string TipoZonaSeleccionado
+        {
+            get => MuestraActual?.TipoZona;
+            set
+            {
+                if (MuestraActual == null || MuestraActual.TipoZona == value) return;
+                MuestraActual.TipoZona = value;
+                ActualizarHabilitacionServicios();
+                if (value == "1")      MuestraActual.Servicios1 = 1;   // urbano
+                else if (value == "2") MuestraActual.Servicios1 = -1;  // rural
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(MuestraActual));   // refresca los TextBox (Servicios1)
+            }
+        }
+
+        // Solo actualiza el estado de habilitación según el tipo (sin tocar Servicios1);
+        // se llama al cargar/crear una muestra. En rural se deshabilitan los urbanos.
+        private void ActualizarHabilitacionServicios()
+        {
+            ServiciosUrbanosHabilitados = MuestraActual?.TipoZona != "2";
+        }
+
+        // ===============================================================
+        //  ESTADO (CondicionMuestra) — ruteado por el VM para reaccionar en vivo
+        //  al cambio del combo. Réplica de CargarDatosMuestra (989-1015): si == "3"
+        //  se deshabilita el conjunto de campos y se limpian los servicios.
+        // ===============================================================
+        public string CondicionMuestraSeleccionada
+        {
+            get => MuestraActual?.CondicionMuestra;
+            set
+            {
+                if (MuestraActual == null || MuestraActual.CondicionMuestra == value) return;
+                MuestraActual.CondicionMuestra = value;
+                AplicarBloqueoPorCondicion();
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(MuestraActual));   // refresca Servicios1/2 si se limpiaron
+            }
+        }
+
+        // Aplica el bloqueo por condición: HabilitadoPorCondicion = (Condicion != "3");
+        // en "3" además limpia Servicios1/2 (legacy 1005-1006). Se llama al cargar,
+        // crear y cambiar el estado.
+        private void AplicarBloqueoPorCondicion()
+        {
+            bool cond3 = MuestraActual?.CondicionMuestra == "3";
+            HabilitadoPorCondicion = !cond3;
+            if (cond3 && MuestraActual != null)
+            {
+                MuestraActual.Servicios1 = 0;
+                MuestraActual.Servicios2 = 0;
+            }
+        }
+
+        // Neutraliza los servicios urbanos en zona rural antes de persistir
+        // (legacy btnCrearMuestra_Click:5601). Ubicación/Servicios1/Acera/Cordón = -1/null.
+        private static void NeutralizarServiciosSiRural(Muestra m)
+        {
+            if (m?.TipoZona != "2") return;
+            m.Ubicacion  = null;
+            m.Servicios1 = -1;
+            m.Acera      = -1;
+            m.CordonCano = -1;
+        }
+
+        [RelayCommand]
+        private void Primero() => IndiceActual = ListaMuestras.Count > 0 ? 0 : -1;
+
+        [RelayCommand]
+        private void Anterior() { if (IndiceActual > 0) IndiceActual--; }
+
+        [RelayCommand]
+        private void Siguiente() { if (IndiceActual < ListaMuestras.Count - 1) IndiceActual++; }
+
+        [RelayCommand]
+        private void Ultimo() => IndiceActual = ListaMuestras.Count > 0 ? ListaMuestras.Count - 1 : -1;
+
+        // Extrae el nombre de un valor de combo con formato "CODIGO-NOMBRE"
+        private static string ExtraerNombre(string valorCombo)
+        {
+            if (string.IsNullOrEmpty(valorCombo)) return "";
+            var idx = valorCombo.IndexOf('-');
+            return idx >= 0 ? valorCombo.Substring(idx + 1).Trim() : valorCombo;
+        }
+
+        // ===============================================================
+        //  SELECCIÓN EN EL MAPA
+        //  Cuando el usuario activa el checkbox, suscribimos al evento
+        //  MapSelectionChangedEvent de Pro SDK. Al desactivar, nos damos
+        //  de baja para no procesar eventos innecesarios.
+        // ===============================================================
+        partial void OnActivarSeleccionMapaChanged(bool value)
+        {
+            if (value)
+                MapSelectionChangedEvent.Subscribe(OnMapSelectionChangedAsync);
+            else
+                MapSelectionChangedEvent.Unsubscribe(OnMapSelectionChangedAsync);
+        }
+
+        private async void OnMapSelectionChangedAsync(MapSelectionChangedEventArgs args)
+        {
+            if (!ActivarSeleccionMapa) return;
+
+            try
+            {
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioMuestras(gdb);
+
+                // Usa la capa configurada en SesionApp; fallback a MuestrasFinal
+                string nombreCapa = string.IsNullOrEmpty(SesionApp.CapaFinal)
+                    ? "MuestrasFinal"
+                    : SesionApp.CapaFinal;
+
+                var muestras = await repo.ObtenerMuestrasSeleccionadasAsync(nombreCapa);
+
+                if (muestras == null || muestras.Count == 0) return;
+
+                ListaMuestras.Clear();
+                foreach (var m in muestras)
+                    ListaMuestras.Add(m);
+
+                IndiceActual = 0;
+                MensajeEstado = $"{muestras.Count} muestra(s) cargada(s) desde la selección del mapa.";
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error al cargar selección: {ex.Message}";
+            }
+        }
+
+        // ===============================================================
+        //  CONSTRUCCIONES de la muestra actual
+        // ===============================================================
+        private async Task CargarConstruccionesAsync()
+        {
+            try
+            {
+                Construcciones.Clear();
+                if (MuestraActual == null) return;
+
+                string codZona = $"{MuestraActual.CodigoProvincia}" +
+                                 $"{MuestraActual.CodigoCanton}-" +
+                                 $"{MuestraActual.CodigoDistrito}-" +
+                                 $"{MuestraActual.CodZonah}";
+
+                var gdb = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioConstrucciones(gdb);
+                var lista = await repo.ObtenerConstruccionesAsync(
+                    codZona, (int)MuestraActual.NumeroMuestra);
+
+                if (lista != null)
+                    foreach (var c in lista)
+                        Construcciones.Add(c);
+            }
+            catch { /* sin construcciones para esta muestra */ }
+        }
+
+        // ===============================================================
+        //  CÁLCULOS EN VIVO del grid de construcciones — se dispara al editar
+        //  Tipo/Estado/Edad/Área (vía CellEditEnding en el code-behind). Réplica de
+        //  comboGridView_SelectedIndexChanged + EditingControlShowing del legacy.
+        // ===============================================================
+        public async Task RecalcularConstruccionAsync(Construccion c)
+        {
+            if (c == null) return;
+            try
+            {
+                var gdb  = await AppDbContext.ObtenerConexionAsync();
+                var repo = new RepositorioConstrucciones(gdb);
+
+                // Tipo → ValorTipología + VidaÚtil (legacy 1595-1601)
+                if (!string.IsNullOrWhiteSpace(c.TipoConstruccion))
+                {
+                    var tc = await repo.ObtenerTipoConstruccionAsync(c.TipoConstruccion.Trim());
+                    if (tc != null)
+                    {
+                        c.ValorTipologia = tc.Valor;
+                        c.VidaUtil       = tc.EdadUtil.ToString();
+                    }
+                }
+
+                // Estado → DeprecEstado (legacy 1605-1607)
+                if (!string.IsNullOrWhiteSpace(c.EstadoConstruccion))
+                    c.DeprecEstado = await repo.ObtenerValorDepreciacionEstadoAsync(c.EstadoConstruccion.Trim());
+
+                // Edad + VidaÚtil → DeprecEdad (legacy 1581)
+                if (c.Edad > 0 && int.TryParse(c.VidaUtil, out int vida) && vida != 0)
+                    c.DeprecEdad = CalcularDepreciacionEdad((int)c.Edad, vida);
+
+                // FactorFinal = DeprecEdad × DeprecEstado (legacy 1613-1615)
+                c.FactorFinal = Math.Round(c.DeprecEdad * c.DeprecEstado, 4);
+
+                // ValorConstrucción = Área × ValorTipología × FactorFinal (legacy 1624-1628)
+                c.ValorConstruccion = c.AreaConstruccion * c.ValorTipologia * c.FactorFinal;
+
+                // ValorTotalTerreno = ValorNegociado − Σ ValorConstrucción (legacy 1637-1644)
+                RecalcularValorTotalTerreno();
+            }
+            catch (Exception ex)
+            {
+                MensajeEstado = $"Error recalculando la construcción: {ex.Message}";
+            }
+        }
+
+        // round(1 − ((edad/vida + edad²/vida²) / 2), 4) — igual al legacy CalcularDepreciacionEdad (1729)
+        private static double CalcularDepreciacionEdad(int edad, int vida)
+        {
+            if (vida == 0) return 0;
+            double e = edad, v = vida;
+            double r1 = e / v;
+            double r2 = (e * e) / (v * v);
+            double r3 = (r1 + r2) / 2.0;
+            return Math.Round(1 - r3, 4);
+        }
+
+        private void RecalcularValorTotalTerreno()
+        {
+            if (MuestraActual == null) return;
+            double suma = Construcciones.Sum(x => x.ValorConstruccion);
+            MuestraActual.ValorTotalTerreno = MuestraActual.ValorNegociado - suma;
+            RecalcularValorUnitario();   // encadenado: cambio de ValorTotalTerreno → ValorUnitario (legacy #3)
+            RefrescarOferta();
+        }
+
+        // ===============================================================
+        //  CÁLCULOS DE OFERTA (valores) — réplica del legacy:
+        //    #1 CalcularValorPedidoDolares (1705)
+        //    #2 CalcularValorNegociado     (1668)
+        //    #3 txtTbValorTotalTerrenoO_TextChanged (1753)
+        //  Los campos "driver" están ruteados por el VM (más abajo) y disparan
+        //  estos métodos al perder foco (equivalente al Enter del legacy).
+        // ===============================================================
+
+        // #1: ValorPedido = ValorPedidoDolares × TipoCambio
+        private void CalcularValorPedidoDolares()
+        {
+            if (MuestraActual == null) return;
+            if (MuestraActual.ValorPedidoDolares != 0 && MuestraActual.TipoCambio != 0)
+                MuestraActual.ValorPedido = MuestraActual.ValorPedidoDolares * MuestraActual.TipoCambio;
+        }
+
+        // #2: resta=100-(Comerc+Negoc); ValorNegociado=ValorPedido×resta/100;
+        //     ValorTotalTerreno=ValorNegociado (base); luego ValorUnitario.
+        private void CalcularValorNegociado()
+        {
+            if (MuestraActual == null) return;
+            double resta = 100 - (MuestraActual.Comercializacion + MuestraActual.Negociacion);
+            double vn = MuestraActual.ValorPedido * (resta / 100.0);
+            MuestraActual.ValorNegociado    = vn;
+            MuestraActual.ValorTotalTerreno = vn;   // línea base; las construcciones lo ajustan después
+            RecalcularValorUnitario();
+        }
+
+        // #3: ValorUnitarioTerreno = round(ValorTotalTerreno / Area, 4); ValorUnitario20 = ×0.8
+        private void RecalcularValorUnitario()
+        {
+            if (MuestraActual == null || MuestraActual.Area == 0) return;
+            double vu = Math.Round(MuestraActual.ValorTotalTerreno / MuestraActual.Area, 4);
+            MuestraActual.ValorUnitarioTerreno = vu;
+            MuestraActual.ValorUnitario20      = vu * 0.8;
+        }
+
+        // Refresca los campos de Oferta (los NO ruteados vía MuestraActual, y los ruteados).
+        private void RefrescarOferta()
+        {
+            OnPropertyChanged(nameof(MuestraActual));
+            OnPropertyChanged(nameof(ValorPedidoDolaresEditable));
+            OnPropertyChanged(nameof(TipoCambioEditable));
+            OnPropertyChanged(nameof(ValorPedidoEditable));
+            OnPropertyChanged(nameof(NegociacionEditable));
+            OnPropertyChanged(nameof(ComercializacionEditable));
+            OnPropertyChanged(nameof(AreaEditable));
+            OnPropertyChanged(nameof(ValorTotalTerrenoEditable));
+        }
+
+        // ---- Propiedades "driver" ruteadas por el VM (Muestra no es INPC) ----
+        // Al perder foco disparan el flujo de cálculo correspondiente, igual al legacy.
+        public double ValorPedidoDolaresEditable
+        {
+            get => MuestraActual?.ValorPedidoDolares ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.ValorPedidoDolares = value; CalcularValorPedidoDolares(); CalcularValorNegociado(); RefrescarOferta(); }
+        }
+        public double TipoCambioEditable
+        {
+            get => MuestraActual?.TipoCambio ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.TipoCambio = value; CalcularValorPedidoDolares(); CalcularValorNegociado(); RefrescarOferta(); }
+        }
+        public double ValorPedidoEditable
+        {
+            get => MuestraActual?.ValorPedido ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.ValorPedido = value; CalcularValorNegociado(); RefrescarOferta(); }
+        }
+        public int NegociacionEditable
+        {
+            get => MuestraActual?.Negociacion ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.Negociacion = value; CalcularValorNegociado(); RefrescarOferta(); }
+        }
+        public int ComercializacionEditable
+        {
+            get => MuestraActual?.Comercializacion ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.Comercializacion = value; CalcularValorNegociado(); RefrescarOferta(); }
+        }
+        public double AreaEditable
+        {
+            get => MuestraActual?.Area ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.Area = value; RecalcularValorUnitario(); RefrescarOferta(); }
+        }
+        public double ValorTotalTerrenoEditable
+        {
+            get => MuestraActual?.ValorTotalTerreno ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.ValorTotalTerreno = value; RecalcularValorUnitario(); RefrescarOferta(); }
+        }
+
+        // ===============================================================
+        //  GUARDAR CONSTRUCCIONES — borra-todo-y-reinserta, igual al legacy
+        //  GuardarConstrucciones (PostProceso.cs:552). Se llama desde GuardarAsync
+        //  después de guardar la muestra.
+        // ===============================================================
+        private async Task GuardarConstruccionesAsync()
+        {
+            if (MuestraActual == null) return;
+
+            string codigoZona = $"{MuestraActual.CodigoProvincia}{MuestraActual.CodigoCanton}-" +
+                                $"{MuestraActual.CodigoDistrito}-{MuestraActual.CodZonah}";
+            int numeroMuestra = (int)MuestraActual.NumeroMuestra;
+
+            // CondicionMuestra índice 2 del combo (posicional, igual al legacy SelectedIndex==2)
+            // = "sin construcción" → todos los campos de construcción en -1/null.
+            bool sinConstruccion = CondicionesMuestra != null && CondicionesMuestra.Count > 2 &&
+                                   MuestraActual.CondicionMuestra == CondicionesMuestra.ElementAt(2).Key;
+
+            var lista = new List<Construccion>();
+            foreach (var fila in Construcciones)
+            {
+                var c = new Construccion
+                {
+                    CodigoZona     = codigoZona,
+                    NumeroMuestra  = numeroMuestra,
+                    ValorTipologia = fila.ValorTipologia,
+                    VidaUtil       = fila.VidaUtil,
+                    DeprecEdad     = fila.DeprecEdad,
+                    DeprecEstado   = fila.DeprecEstado,
+                    FactorFinal    = fila.FactorFinal
+                };
+
+                if (sinConstruccion)
+                {
+                    c.TipoConstruccion   = null;
+                    c.AreaConstruccion   = -1;
+                    c.Edad               = -1;
+                    c.EstadoConstruccion = null;
+                    c.ValorConstruccion  = -1;
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(fila.TipoConstruccion)) continue;  // salta filas vacías
+                    c.TipoConstruccion   = fila.TipoConstruccion;
+                    c.AreaConstruccion   = fila.AreaConstruccion;
+                    c.Edad               = fila.Edad;
+                    c.EstadoConstruccion = fila.EstadoConstruccion;
+                    c.ValorConstruccion  = fila.ValorConstruccion;
+                }
+                lista.Add(c);
+            }
+
+            var gdb  = await AppDbContext.ObtenerConexionAsync();
+            var repo = new RepositorioConstrucciones(gdb);
+            await repo.EliminarConstruccionesAsync(codigoZona, numeroMuestra);
+            await repo.InsertarConstruccionesAsync(lista);
+        }
+
+        // ===============================================================
+        //  FOTOS — rutas de las 3 imágenes de la muestra actual. Réplica del
+        //  legacy CargarFotos (PostProceso.cs:1038): la ruta se ARMA como
+        //  {CarpetaFotos}\{prov}{cant}{dist}M{muestra}_N.jpg (no se usa el campo
+        //  Imagen); si el archivo no existe, se devuelve null (no se muestra nada).
+        // ===============================================================
+        public string RutaImagen1 => ConstruirRutaFoto(1);
+        public string RutaImagen2 => ConstruirRutaFoto(2);
+        public string RutaImagen3 => ConstruirRutaFoto(3);
+
+        private string ConstruirRutaFoto(int n)
+        {
+            if (MuestraActual == null || string.IsNullOrEmpty(SesionApp.CarpetaFotos))
+                return null;
+            string nombre = $"{MuestraActual.CodigoProvincia}{MuestraActual.CodigoCanton}" +
+                            $"{MuestraActual.CodigoDistrito}M{MuestraActual.NumeroMuestra}";
+            string ruta = System.IO.Path.Combine(SesionApp.CarpetaFotos, $"{nombre}_{n}.jpg");
+            return System.IO.File.Exists(ruta) ? ruta : null;
+        }
+
+        private void RefrescarImagenes()
+        {
+            OnPropertyChanged(nameof(RutaImagen1));
+            OnPropertyChanged(nameof(RutaImagen2));
+            OnPropertyChanged(nameof(RutaImagen3));
+        }
+    }
+}

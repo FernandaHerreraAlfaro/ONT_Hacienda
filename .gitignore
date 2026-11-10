@@ -1,0 +1,15 @@
+# Build artifacts
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# ArcGIS Pro add-in package output (se regenera al compilar)
+*.esriAddinX
+*.esriAddIn
+
+# Transcript de sesión (no es código)
+mi_sesion.md

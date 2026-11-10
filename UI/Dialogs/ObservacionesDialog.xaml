@@ -1,0 +1,53 @@
+<Window x:Class="ONT_Hacienda_Pro.UI.Dialogs.ObservacionesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Observaciones"
+        Width="600" Height="450"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResize">
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Radios de tipo -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Tipo:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,8,0"/>
+            <RadioButton x:Name="RbnSingular" Content="Singular"
+                         GroupName="TipoObs" IsChecked="True"
+                         Margin="0,0,12,0"
+                         Checked="OnTipoChanged"/>
+            <RadioButton x:Name="RbnPlural"   Content="Plural"
+                         GroupName="TipoObs"
+                         Checked="OnTipoChanged"/>
+            <TextBlock x:Name="TxtMensaje" Margin="20,0,0,0"
+                       VerticalAlignment="Center" Foreground="DarkRed" FontStyle="Italic"/>
+        </StackPanel>
+
+        <!-- Grid de observaciones -->
+        <DataGrid x:Name="DgvObservaciones" Grid.Row="1"
+                  AutoGenerateColumns="False" CanUserAddRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="All"
+                  SelectionMode="Extended">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Incluir" Width="60"
+                                        Binding="{Binding Incluir, UpdateSourceTrigger=PropertyChanged}"/>
+                <DataGridTextColumn Header="Id" Width="50" Binding="{Binding Id}" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Observación" Width="*"
+                                    Binding="{Binding Texto}" IsReadOnly="True"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Botones -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Content="OK" Width="80" Padding="0,4" Margin="0,0,6,0"
+                    IsDefault="True" Click="OnAceptarClick"/>
+            <Button Content="Cancelar" Width="80" Padding="0,4"
+                    IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

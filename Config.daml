@@ -1,0 +1,67 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ArcGIS defaultAssembly="ONT_Hacienda_Pro.dll"
+        defaultNamespace="ONT_Hacienda_Pro"
+        xmlns="http://schemas.esri.com/DADF/Registry"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
+
+  <AddInInfo id="{CA93C064-A7AF-4E7C-B7BF-6BAF6FE3098D}" version="1.0" desktopVersion="3.6.59527">
+    <Name>ONT_Hacienda_Pro</Name>
+    <Description>Add-in de Edición de Muestras - Hacienda</Description>
+    <Image>Images\AddInDesktop32.png</Image>
+    <Author>ONT Hacienda</Author>
+    <Company>Ministerio de Hacienda</Company>
+    <Date>2026-05-23</Date>
+    <Subject>Editing</Subject>
+  </AddInInfo>
+
+  <modules>
+    <insertModule id="ONT_Hacienda_Pro_Module"
+                  className="Module1"
+                  autoLoad="false"
+                  caption="Module1">
+
+      <!-- Tab del Ribbon -->
+      <tabs>
+        <tab id="ONT_Hacienda_Pro_Tab1" caption="Hacienda">
+          <group refID="ONT_Hacienda_Pro_Group1"/>
+        </tab>
+      </tabs>
+
+      <!-- Grupo dentro del Tab -->
+      <groups>
+        <group id="ONT_Hacienda_Pro_Group1"
+               caption="Herramientas"
+               appearsOnAddInTab="false">
+          <button refID="ONT_Hacienda_Pro_BtnPrincipal1" size="large" />
+        </group>
+      </groups>
+
+      <!-- Botón que abre el DockPane -->
+      <controls>
+        <button id="ONT_Hacienda_Pro_BtnPrincipal1"
+                caption="Abrir Hacienda"
+                className="BtnPrincipal1"
+                loadOnClick="true"
+                smallImage="Images\AddInDesktop16.png"
+                largeImage="Images\AddInDesktop32.png">
+          <tooltip heading="Edición de Muestras">
+            Abre el panel de edición de muestras de Hacienda.
+            <disabledText />
+          </tooltip>
+        </button>
+      </controls>
+
+      <dockPanes>
+        <dockPane id="ONT_Hacienda_Pro_DockPaneHacienda"
+                  caption="Edición de Muestras"
+                  className="UI.DockPanes.DockPaneHaciendaViewModel"
+                  dock="group"
+                  dockWith="esri_core_contentsDockPane">
+          <content className="UI.DockPanes.DockPaneHacienda" />
+        </dockPane>
+      </dockPanes>
+
+    </insertModule>
+  </modules>
+</ArcGIS>
