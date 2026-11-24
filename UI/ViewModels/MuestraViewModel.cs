@@ -110,6 +110,44 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             _ = CargarDominiosAsync();
         }
 
+        // ===============================================================
+        //  Reiniciar — deja la pestaña en blanco (sin muestra cargada ni
+        //  ediciones). Se llama al reabrir el add-in. NO toca los dominios
+        //  ni la lista de provincias (datos de referencia ya cargados).
+        // ===============================================================
+        public void Reiniciar()
+        {
+            ListaMuestras.Clear();
+            Construcciones.Clear();
+            MuestraActual = null;
+            IndiceActual = -1;
+            TextoNavegacion = "0 de 0";
+
+            CrearMuestra = false;
+            ActivarSeleccionMapa = false;
+
+            FechaFiltro = null;
+            ZonaHBusqueda = null;
+            NumeroMuestraBusqueda = null;
+            IrAMuestra = null;
+
+            ProvinciaSeleccionada = null;
+            CantonSeleccionado = null;
+            DistritoSeleccionado = null;
+            ZonaHomogeneaSeleccionada = null;
+            Cantones.Clear();
+            Distritos.Clear();
+            ZonasHomogeneas.Clear();
+
+            NombreProvinciaActual = "";
+            NombreCantonActual = "";
+            NombreDistritoActual = "";
+
+            ServiciosUrbanosHabilitados = true;
+            HabilitadoPorCondicion = true;
+            MensajeEstado = "";
+        }
+
         private async Task CargarDominiosAsync()
         {
             try
@@ -312,14 +350,16 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         }
 
         // ===============================================================
-        //  BUSCAR — por Zona H + número de muestra
+        //  BUSCAR — por la Zona Homogénea seleccionada (combo superior) + número.
+        //  Igual que el legacy btnBuscar_Click: la zona sale de cmbZonaHomogenea
+        //  (SelectedValue), NO de una caja aparte. El usuario solo ingresa el #.
         // ===============================================================
         [RelayCommand]
         private async Task BuscarAsync()
         {
-            if (string.IsNullOrEmpty(ZonaHBusqueda) || string.IsNullOrEmpty(NumeroMuestraBusqueda))
+            if (string.IsNullOrEmpty(ZonaHomogeneaSeleccionada) || string.IsNullOrEmpty(NumeroMuestraBusqueda))
             {
-                MensajeEstado = "Ingrese Zona H y número de muestra.";
+                MensajeEstado = "Seleccioná la Zona Homogénea e ingresá el número de muestra.";
                 return;
             }
 
@@ -337,11 +377,15 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
 
                 var gdb = await AppDbContext.ObtenerConexionAsync();
                 var repo = new RepositorioMuestras(gdb);
-                // Tabla según el rol, coherente con Consultar: poscampo busca en
-                // MuestrasCampo; el valuador en MuestrasFinal.
+                // Buscar SIEMPRE lee MuestrasCampo, igual que el legacy (btnBuscar_Click →
+                // ObtenerMuestraCampo, para ambos roles). El punto se crea en Campo; Final
+                // es solo el destino al guardar. (El ramal por rol vive en Consultar.)
+                // La zona sale del combo superior (ZonaHomogeneaSeleccionada), igual que el
+                // legacy. Se normaliza a mayúsculas porque así se persiste (CodZonah =
+                // ToUpperInvariant en el Crear/Guardar); evita el no-match por minúsculas.
                 var muestra = await repo.ObtenerMuestraEspecificaAsync(
-                    concatenado, ZonaHBusqueda, NumeroMuestraBusqueda,
-                    esFinal: !SesionApp.EsUsuarioPoscampo);
+                    concatenado, ZonaHomogeneaSeleccionada?.Trim().ToUpperInvariant(), NumeroMuestraBusqueda?.Trim(),
+                    esFinal: false);
 
                 if (muestra == null)
                 {
@@ -401,9 +445,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 var gdb = await AppDbContext.ObtenerConexionAsync();
                 var repo = new RepositorioMuestras(gdb);
 
-                // En zona rural los servicios urbanos no aplican: se persisten como
-                // -1 / null, igual al legacy btnCrearMuestra_Click (PostProceso.cs:5601).
-                NeutralizarServiciosSiRural(MuestraActual);
+                // Limpia los atributos que no aplican según el tipo de zona (urbano/rural),
+                // igual que las ramas del legacy GuardarMuestra (PostProceso.cs:291-396).
+                NeutralizarCamposPorZona(MuestraActual);
 
                 if (CrearMuestra)
                 {
@@ -431,12 +475,21 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     return;
                 }
 
-                // Muestra existente → Final SIEMPRE; y si es poscampo, además Poscampo
-                // (legacy ActualizarMuestraFinal:1373-1378: Store en Final + if EsPoscampo →
-                // ActualizarMuestraPoscampo).
-                bool ok = await repo.ActualizarMuestraGeneralAsync(MuestraActual, SesionApp.CapaFinal);
-                if (ok && SesionApp.EsUsuarioPoscampo)
-                    await repo.ActualizarMuestraPoscampoAsync(MuestraActual);
+                // Estado "3" (muestra sin datos / no utilizable): el legacy la persiste
+                // como un ESQUELETO —solo identidad + metadatos—, limpiando los atributos
+                // físicos y de valuación (PostProceso.cs:402-461). Replicamos construyendo
+                // ese esqueleto en vez de persistir MuestraActual completa. No se muta el
+                // objeto bindeado (como el legacy, que armaba una Muestra aparte).
+                Muestra muestraAGuardar = MuestraActual.CondicionMuestra == "3"
+                    ? ConstruirEsqueletoCondicion3(MuestraActual)
+                    : MuestraActual;
+
+                // Muestra existente → misma lógica que el legacy ActualizarMuestraFinal
+                // (nuevaMuestra=false): si aún NO está en Final se inserta en Poscampo+Final
+                // (primer guardado de una muestra que solo existía en Campo, p.ej. cargada
+                // por Buscar); si ya está, se actualiza Final y, si es poscampo, también
+                // Poscampo. Todo centralizado en el repo (usa los FC calificados de SesionApp).
+                bool ok = await repo.ProcesarActualizacionMuestraFinalAsync(muestraAGuardar, esNuevaMuestra: false);
                 if (ok) await GuardarConstruccionesAsync();   // igual al legacy: if (GuardarMuestra()) GuardarConstrucciones()
 
                 MensajeEstado = ok ? "Muestra guardada correctamente." : "No se pudo guardar la muestra.";
@@ -638,16 +691,60 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             }
         }
 
-        // Neutraliza los servicios urbanos en zona rural antes de persistir
-        // (legacy btnCrearMuestra_Click:5601). Ubicación/Servicios1/Acera/Cordón = -1/null.
-        private static void NeutralizarServiciosSiRural(Muestra m)
+        // Limpia los atributos que no aplican según el tipo de zona antes de persistir,
+        // igual que las ramas urbano/rural del legacy GuardarMuestra (PostProceso.cs:291-396),
+        // que solo llenaban el subconjunto de campos de la zona (el resto quedaba en default
+        // → null). La homologación confirma la exclusividad: Nivel es factor urbano; Hidrología
+        // y Capacidad de Uso de Suelo son factores rurales.
+        //   - Rural ("2"): no aplican Ubicación/Servicios1/Acera/Cordón/Nivel.
+        //   - Urbano ("1"): no aplican Hidrología/CapacidadUsoSuelo.
+        // Nota: el legacy en su rama de EDICIÓN sí conservaba Hidrología/UsoSuelo en urbano;
+        // acá se limpian siempre por ser rural-exclusivos y no intervenir en el cálculo urbano.
+        private static void NeutralizarCamposPorZona(Muestra m)
         {
-            if (m?.TipoZona != "2") return;
-            m.Ubicacion  = null;
-            m.Servicios1 = -1;
-            m.Acera      = -1;
-            m.CordonCano = -1;
+            if (m == null) return;
+
+            if (m.TipoZona == "2")          // rural
+            {
+                m.Ubicacion  = null;
+                m.Servicios1 = -1;
+                m.Acera      = -1;
+                m.CordonCano = -1;
+                m.Nivel      = 0;           // sentinel 0.0 → se persiste como null
+            }
+            else if (m.TipoZona == "1")     // urbano
+            {
+                m.Hidrologia        = null;
+                m.CapacidadUsoSuelo = null;
+            }
         }
+
+        // Esqueleto para una muestra en estado "3" (sin datos / no utilizable). Réplica
+        // exacta del legacy GuardarMuestra (PostProceso.cs:277-461): se arma una Muestra
+        // nueva —todos los campos físicos/valuación quedan en su valor por defecto, o sea
+        // se "limpian" al persistir— y solo se conservan identidad + metadatos. La Fecha
+        // se conserva porque el legacy la asigna antes de la rama (línea 278). EdadConstruccion
+        // se fuerza a -1 igual que el legacy (línea 421) → se persiste como null.
+        private static Muestra ConstruirEsqueletoCondicion3(Muestra m) => new Muestra
+        {
+            CodigoProvincia  = m.CodigoProvincia,
+            CodigoCanton     = m.CodigoCanton,
+            CodigoDistrito   = m.CodigoDistrito,
+            CodZonah         = m.CodZonah,
+            NumeroMuestra    = m.NumeroMuestra,
+            Anno             = m.Anno,
+            Fecha            = m.Fecha,
+            Observaciones    = m.Observaciones,
+            Telefono         = m.Telefono,
+            NumeroFinca      = m.NumeroFinca,
+            Responsable      = m.Responsable,
+            Imagen1          = m.Imagen1,
+            Imagen2          = m.Imagen2,
+            Imagen3          = m.Imagen3,
+            TipoMuestra      = m.TipoMuestra,
+            CondicionMuestra = m.CondicionMuestra,
+            EdadConstruccion = -1,
+        };
 
         [RelayCommand]
         private void Primero() => IndiceActual = ListaMuestras.Count > 0 ? 0 : -1;
@@ -857,6 +954,31 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             OnPropertyChanged(nameof(ComercializacionEditable));
             OnPropertyChanged(nameof(AreaEditable));
             OnPropertyChanged(nameof(ValorTotalTerrenoEditable));
+            // Campos CALCULADOS (resultado de los métodos anteriores): como Muestra no es
+            // INotifyPropertyChanged, hay que notificar explícitamente para que se repinten.
+            // Sin esto, Valor Negociado / Valor Unitario Terreno / -20% quedaban con el
+            // valor viejo aunque el cálculo ya los hubiera actualizado en MuestraActual.
+            OnPropertyChanged(nameof(ValorNegociadoEditable));
+            OnPropertyChanged(nameof(ValorUnitarioTerrenoEditable));
+            OnPropertyChanged(nameof(ValorUnitario20Editable));
+        }
+
+        // ---- Campos de resultado (calculados). Se muestran y, si el usuario los edita a
+        // mano, se escriben en MuestraActual (como el legacy, que permitía sobrescribirlos). ----
+        public double ValorNegociadoEditable
+        {
+            get => MuestraActual?.ValorNegociado ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.ValorNegociado = value; }
+        }
+        public double ValorUnitarioTerrenoEditable
+        {
+            get => MuestraActual?.ValorUnitarioTerreno ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.ValorUnitarioTerreno = value; }
+        }
+        public double ValorUnitario20Editable
+        {
+            get => MuestraActual?.ValorUnitario20 ?? 0;
+            set { if (MuestraActual == null) return; MuestraActual.ValorUnitario20 = value; }
         }
 
         // ---- Propiedades "driver" ruteadas por el VM (Muestra no es INPC) ----

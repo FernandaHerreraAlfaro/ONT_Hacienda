@@ -95,10 +95,14 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                         }
                     }
 
-                    // NOTA: la resolución de rol NO se hace acá (arranque) para no
-                    // bloquear la apertura del add-in si la conexión SDE/UsuariosApp
-                    // es lenta. Se resuelve en Guardar (acción explícita del usuario).
                 }
+
+                // Resolver el rol AL ABRIR el add-in (y cada vez que aparece/cambia el
+                // mapa), sin depender de que el usuario pase por Guardar. Solo si todavía
+                // no hay rol resuelto (forzar=false). Requiere la GDB viva vía las capas
+                // configuradas (cargadas desde config al iniciar el Module).
+                if (!SesionApp.EstaAutenticado)
+                    await Autenticacion.ResolverRolAsync(forzar: false);
             }
             catch (System.Exception ex)
             {
@@ -155,9 +159,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     SesionApp.FcZonasH    = AppDbContext.ObtenerNombreFC(SesionApp.CapaZonasH);
                 });
 
-                // Rol resuelto desde UsuariosApp por usuario de Windows (igual al legacy
-                // EstablecerUsuario(Environment.UserName)). Usuario no registrado → sin rol.
-                await ResolverRolAsync();
+                // Rol resuelto (FORZADO) desde UsuariosApp por usuario de Windows. Forzado
+                // porque al re-guardar el usuario pudo cambiar su capa de trabajo.
+                await Autenticacion.ResolverRolAsync(forzar: true);
 
                 ConfigPersistencia.Guardar();
                 string rolTexto = SesionApp.RolActual ?? "sin rol (no autorizado para editar)";
@@ -173,39 +177,6 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             }
         }
 
-
-        // ---------------------------------------------------------------
-        //  ResolverRolAsync
-        //  Igual al legacy EstablecerUsuario(Environment.UserName): toma el usuario
-        //  de Windows y resuelve el rol desde la tabla UsuariosApp. Si UsuariosApp no
-        //  existe o el usuario no está registrado, queda SIN rol (null) → las guardas
-        //  de escritura lo bloquean, igual que el legacy (que dejaba rolActual en null).
-        //  En producción, con UsuariosApp poblada, los usuarios r_poscampo/r_valuador
-        //  obtienen su rol real y se habilita su flujo.
-        // ---------------------------------------------------------------
-        private async Task ResolverRolAsync()
-        {
-            // Usuario de Windows (equivalente a Environment.UserName del legacy)
-            string winUser = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
-            SesionApp.UsuarioActual = winUser.Contains('\\') ? winUser.Split('\\')[^1] : winUser;
-
-            string rol = null;
-            try
-            {
-                var gdb = await AppDbContext.TryObtenerConexionAsync();
-                if (gdb != null)
-                    rol = await new RepositorioCatalogos(gdb)
-                        .ObtenerRolUsuarioAsync(SesionApp.UsuarioActual);
-            }
-            catch { /* GDB no lista / UsuariosApp ausente → fallback */ }
-
-            // Igual al legacy: si el usuario no es r_poscampo ni r_valuador, queda SIN rol
-            // (null). Las guardas de escritura lo bloquean ("Usuario no autorizado"), pero
-            // igual puede LEER MuestrasFinal (el flujo de lectura cae a Final por defecto).
-            SesionApp.RolActual = (rol == "r_poscampo" || rol == "r_valuador")
-                ? rol
-                : null;
-        }
 
         // ---------------------------------------------------------------
         //  SeleccionarCarpetaCommand

@@ -66,10 +66,10 @@ namespace ONT_Hacienda_Pro.Utilidades
                 SesionApp.FcZonasH      = dto.FcZonasH      ?? "";
 
                 // El rol NO se hardcodea al arrancar: queda null hasta que
-                // ResolverRolAsync (Config → Guardar) lo resuelva desde UsuariosApp,
-                // igual que el legacy. Sin rol → bloqueado para editar, pero puede
-                // leer MuestrasFinal. El Guardar es donde el usuario también elige
-                // su capa de trabajo (Predios varía), así que ahí se resuelve el rol.
+                // Autenticacion.ResolverRolAsync lo resuelva desde UsuariosApp. Eso ocurre
+                // al ABRIR el add-in (CargarCapasAsync, cuando el mapa ya está disponible)
+                // y también en Config → Guardar (forzado). Sin rol → bloqueado para editar,
+                // pero puede leer MuestrasFinal.
                 string winUser = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
                 SesionApp.UsuarioActual = winUser.Contains('\\')
                     ? winUser.Split('\\')[^1] : winUser;

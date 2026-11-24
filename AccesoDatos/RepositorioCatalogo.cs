@@ -173,26 +173,65 @@ namespace ONT_Hacienda_Pro.AccesoDatos
             return await QueuedTask.Run<string>(() =>
             {
                 if (string.IsNullOrWhiteSpace(usuario)) return null;
+
+                // UsuariosApp NO es una capa del mapa. En eGDB SQL Server, OpenDataset
+                // EXIGE el nombre calificado (OWNER.UsuariosApp): con autenticación de BD
+                // el usuario suele ser el dueño y el nombre pelado resuelve, pero con
+                // Autenticación SO el principal Windows NO es el dueño → el nombre pelado
+                // "UsuariosApp" da "does not exist" → sin rol para todos.
+                // Probamos varios candidatos en orden hasta que uno abra:
+                //   1) prefijo de esquema derivado de una FC ya configurada
+                //      (ej. FcFinal "SDE.Muestras_Final" → "SDE.UsuariosApp"). DETERMINISTA.
+                //   2) nombre calificado hallado en las definiciones de la GDB.
+                //   3) nombre pelado (File GDB / caso en que el usuario es el dueño).
+                var candidatos = new List<string>();
+
+                string fcRef = !string.IsNullOrEmpty(SesionApp.FcFinal) ? SesionApp.FcFinal
+                             : !string.IsNullOrEmpty(SesionApp.FcCampo) ? SesionApp.FcCampo
+                             : !string.IsNullOrEmpty(SesionApp.FcDistritos) ? SesionApp.FcDistritos
+                             : null;
+                if (!string.IsNullOrEmpty(fcRef) && fcRef.Contains('.'))
+                    candidatos.Add(fcRef.Substring(0, fcRef.LastIndexOf('.') + 1) + "UsuariosApp");
+
                 try
                 {
-                    var filtro = new QueryFilter
-                    {
-                        SubFields   = "Rol",
-                        WhereClause = $"Nombre = '{usuario}'"
-                    };
-                    using var tabla  = _gdb.OpenDataset<Table>("UsuariosApp");
-                    using var cursor = tabla.Search(filtro, false);
-                    if (cursor.MoveNext())
-                    {
-                        using var row = cursor.Current;
-                        return row["Rol"]?.ToString()?.Trim();
-                    }
-                    return null;   // usuario no está en UsuariosApp
+                    string def = _gdb.GetDefinitions<TableDefinition>()
+                        .Select(d => d.GetName())
+                        .FirstOrDefault(n => n.Split('.').Last()
+                            .Equals("UsuariosApp", StringComparison.OrdinalIgnoreCase));
+                    if (!string.IsNullOrEmpty(def)) candidatos.Add(def);
                 }
-                catch
+                catch { /* GetDefinitions puede fallar bajo SO; seguimos con los otros */ }
+
+                candidatos.Add("UsuariosApp");
+
+                foreach (var nombreTabla in candidatos.Distinct())
                 {
-                    return null;   // UsuariosApp no existe / no accesible
+                    try
+                    {
+                        var filtro = new QueryFilter
+                        {
+                            SubFields   = "Rol",
+                            WhereClause = $"Nombre = '{usuario}'"
+                        };
+                        using var tabla  = _gdb.OpenDataset<Table>(nombreTabla);
+                        using var cursor = tabla.Search(filtro, false);
+                        if (cursor.MoveNext())
+                        {
+                            using var row = cursor.Current;
+                            return row["Rol"]?.ToString()?.Trim();
+                        }
+                        return null;   // tabla abierta OK pero el usuario no tiene fila
+                    }
+                    catch (Exception ex)
+                    {
+                        // Este candidato no abrió (nombre no resuelve bajo esta conexión);
+                        // probamos el siguiente.
+                        System.Diagnostics.Debug.WriteLine(
+                            $"[ObtenerRolUsuarioAsync] candidato '{nombreTabla}' falló: {ex.Message}");
+                    }
                 }
+                return null;   // ningún nombre resolvió / usuario no registrado
             });
         }
 
@@ -571,7 +610,9 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                     WhereClause = where
                 };
 
-                using var tabla = _gdb.OpenDataset<Table>("Observaciones");
+                // Calificada (ej "SDE.Observaciones"): bajo autenticación SO el nombre
+                // pelado da "the table was not found".
+                using var tabla = _gdb.OpenDataset<Table>(SesionApp.Calificar("Observaciones"));
                 using var cursor = tabla.Search(filtro, false);
 
                 while (cursor.MoveNext())

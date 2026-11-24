@@ -102,6 +102,40 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         }
 
         // ===============================================================
+        //  Reiniciar — deja la pestaña en blanco al reabrir el add-in.
+        //  Limpia lotes, muestras, resultados y estadísticos. NO toca la
+        //  lista de provincias (referencia).
+        // ===============================================================
+        public void Reiniciar()
+        {
+            LotesAgregados.Clear();
+            LoteSeleccionadoEnLista = null;
+            DescripcionLoteTipo = "";
+
+            Muestras.Clear();
+            MuestrasResultado.Clear();
+
+            ProvinciaSeleccionada = null;
+            CantonSeleccionado = null;
+            DistritoSeleccionado = null;
+            ZonaHomogeneaSeleccionada = null;
+            Cantones.Clear();
+            Distritos.Clear();
+            ZonasHomogeneas.Clear();
+
+            TipoZonaSeleccionado = "1 - Urbano";
+            EsZonaDual = false;
+            SubZona1 = ""; SubZona2 = ""; IndiceSubZona = -1;
+
+            ValorZonal = 0; PromedioAjustado = 0; DesviacionAjustada = 0; CoefVarAjustado = 0;
+            LimInferior = 0; LimSuperior = 0; CantMuestrasIncluidas = 0;
+
+            Observaciones = "";
+            MostrarResultados = false;
+            MensajeEstado = "";
+        }
+
+        // ===============================================================
         //  CASCADA PROVINCIA → CANTÓN → DISTRITO → ZONA
         // ===============================================================
         private async Task CargarProvinciasAsync()

@@ -264,14 +264,17 @@
                             <!-- Grilla construcciones -->
                         </Grid.RowDefinitions>
 
-                        <!-- Barra: Crear Muestra + Zona H + # Muestra + Buscar -->
+                        <!-- Barra: Crear Muestra + Zona H (solo lectura) + # Muestra + Buscar.
+                             La Zona H es de SOLO LECTURA (deshabilitada/opaca): muestra la Zona
+                             Homogénea seleccionada arriba pero no se edita, igual que el legacy.
+                             El Buscar usa ZonaHomogeneaSeleccionada, no esta caja. -->
                         <Border Grid.Row="0" Padding="6,4" Background="#F5F5F5">
                             <StackPanel Orientation="Horizontal">
                                 <CheckBox Content="Crear Muestra" Margin="0,0,12,0"
                               IsChecked="{Binding CrearMuestra}" VerticalAlignment="Center"/>
                                 <TextBlock Text="Zona H:" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                <TextBox Width="80" Margin="0,0,8,0"
-                             Text="{Binding ZonaHBusqueda, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBox Width="80" Margin="0,0,8,0" IsEnabled="False"
+                             Text="{Binding ZonaHomogeneaSeleccionada, Mode=OneWay}"/>
                                 <TextBlock Text="# Muestra:" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                 <TextBox Width="60" Margin="0,0,8,0"
                              Text="{Binding NumeroMuestraBusqueda, UpdateSourceTrigger=PropertyChanged}"/>
@@ -641,7 +644,8 @@
                                                     <TextBox Grid.Column="3" Margin="2"
                                                              Text="{Binding DataContext.NegociacionEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
                                                     <TextBlock Grid.Column="4" Text="Valor Negociado:" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                                                    <TextBox Grid.Column="5" Text="{Binding ValorNegociado, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBox Grid.Column="5" Margin="2"
+                                                             Text="{Binding DataContext.ValorNegociadoEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
                                                 </Grid>
 
                                                 <!-- % Comercialización | Valor Unitario Terreno | Imagen1 -->
@@ -658,7 +662,8 @@
                                                     <TextBox Grid.Column="1" Margin="2"
                                                              Text="{Binding DataContext.ComercializacionEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
                                                     <TextBlock Grid.Column="2" Text="Valor Unitario Terreno:" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                                                    <TextBox Grid.Column="3" Text="{Binding ValorUnitarioTerreno, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBox Grid.Column="3" Margin="2"
+                                                             Text="{Binding DataContext.ValorUnitarioTerrenoEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
                                                     <TextBlock Grid.Column="4" Text="Imagen1:" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                                     <TextBox Grid.Column="5" Text="{Binding Imagen1, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
                                                 </Grid>
@@ -677,7 +682,8 @@
                                                     <TextBox Grid.Column="1" Margin="2"
                                                              Text="{Binding DataContext.ValorTotalTerrenoEditable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
                                                     <TextBlock Grid.Column="2" Text="Valor Unitario -20%:" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                                                    <TextBox Grid.Column="3" Text="{Binding ValorUnitario20, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                    <TextBox Grid.Column="3" Margin="2"
+                                                             Text="{Binding DataContext.ValorUnitario20Editable, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}"/>
                                                     <TextBlock Grid.Column="4" Text="Imagen2:" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                                     <TextBox Grid.Column="5" Text="{Binding Imagen2, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
                                                 </Grid>

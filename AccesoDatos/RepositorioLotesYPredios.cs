@@ -17,9 +17,11 @@ namespace ONT_Hacienda_Pro.AccesoDatos
         // ---------------------------------------------------------------
         //  Constantes de tablas
         // ---------------------------------------------------------------
-        private const string TBL_LOTES_TIPO_TOTAL = "LOTESTIPO_TOTAL";
-        private const string TBL_MUESTRAS_LOTE_TIPO = "MUESTRAS_LOTE_TIPO";
-        private const string TBL_TIPO_USO_OFICINA = "TIPO_USO_OFICINA";
+        // Calificadas con el esquema (ej "SDE.LOTESTIPO_TOTAL") vía SesionApp.Calificar:
+        // bajo autenticación SO el nombre pelado da "the table was not found".
+        private static string TBL_LOTES_TIPO_TOTAL   => SesionApp.Calificar("LOTESTIPO_TOTAL");
+        private static string TBL_MUESTRAS_LOTE_TIPO => SesionApp.Calificar("MUESTRAS_LOTE_TIPO");
+        private static string TBL_TIPO_USO_OFICINA   => SesionApp.Calificar("TIPO_USO_OFICINA");
 
         private readonly Geodatabase _gdb;
 
@@ -776,6 +778,11 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                     using var row = cursor.Current;
                     op.Delete(row);
                 }
+
+                // Nada que borrar → operación vacía: Execute() daría false con
+                // "No edits producing database changes were found", pero no es un error.
+                if (op.IsEmpty)
+                    return;
 
                 if (!op.Execute())
                     throw new Exception(

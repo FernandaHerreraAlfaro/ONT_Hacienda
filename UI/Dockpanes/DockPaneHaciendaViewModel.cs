@@ -36,11 +36,21 @@ namespace ONT_Hacienda_Pro.UI.DockPanes
             _ = Configuracion.CargarCapasCommand.ExecuteAsync(null);
         }
 
-        // Método estático para abrir el DockPane desde el botón del Ribbon
+        // Método estático para abrir el DockPane desde el botón del Ribbon.
+        // Antes de activar, reinicia el estado de trabajo para que cada vez que
+        // se reabre el add-in aparezca en blanco (sin muestra cargada ni ediciones).
+        // La Configuración (capas/rol) se mantiene.
         internal static void Show()
         {
-            var pane = FrameworkApplication.DockPaneManager.Find(_dockPaneID);
-            pane?.Activate();
+            var pane = FrameworkApplication.DockPaneManager.Find(_dockPaneID)
+                       as DockPaneHaciendaViewModel;
+            if (pane == null) return;
+
+            pane.Muestra.Reiniciar();
+            pane.LoteTipo.Reiniciar();
+            pane.ValorZonal.Reiniciar();
+
+            pane.Activate();
         }
 
 

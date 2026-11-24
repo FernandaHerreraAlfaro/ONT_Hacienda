@@ -133,6 +133,47 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         }
 
         // ===============================================================
+        //  Reiniciar — deja la pestaña en blanco al reabrir el add-in.
+        //  Limpia zonas, distribuciones, estadísticos y datos brutos de
+        //  iteración. NO toca la lista de provincias (referencia).
+        // ===============================================================
+        public void Reiniciar()
+        {
+            ZonasAgregadas.Clear();
+            ZonaSeleccionadaEnLista = null;
+            DistribucionAreas.Clear();
+            DistribucionFrente.Clear();
+
+            ProvinciaSeleccionada = null;
+            CantonSeleccionado = null;
+            DistritoSeleccionado = null;
+            ZonaHomogeneaSeleccionada = null;
+            Cantones.Clear();
+            Distritos.Clear();
+            ZonasHomogeneas.Clear();
+
+            EsRuralLT = true;
+            EsZonaDual = false;
+            SubZona1 = ""; SubZona2 = ""; IndiceSubZona = -1;
+
+            CantClasesArea = "10"; AreaMin = 0; AreaMax = 0; RangoArea = 0; IntervaloArea = 0;
+            PromedioArea = 0; DesviacionArea = 0; CoefVarArea = 0; AreaLoteTipo = ""; NumIterArea = 0;
+
+            CantClasesFrente = "10"; FrenteMin = 0; FrenteMax = 0; RangoFrente = 0; IntervaloFrente = 0;
+            PromedioFrente = 0; DesviacionFrente = 0; CoefVarFrente = 0; FrenteLoteTipo = ""; NumIterFrente = 0;
+
+            // Datos brutos y snapshots de iteración
+            _areasRaw = Array.Empty<double>();
+            _frentesRaw = Array.Empty<double>();
+            _areasActual = Array.Empty<double>();
+            _frentesActual = Array.Empty<double>();
+            _areaPI = null; _areaSI = null; _frentePI = null;
+
+            Observaciones = "";
+            MensajeEstado = "";
+        }
+
+        // ===============================================================
         //  CASCADA PROVINCIA → CANTÓN → DISTRITO → ZONA
         // ===============================================================
         private async Task CargarProvinciasAsync()

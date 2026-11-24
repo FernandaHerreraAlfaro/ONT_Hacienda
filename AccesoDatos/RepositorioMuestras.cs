@@ -456,8 +456,23 @@ namespace ONT_Hacienda_Pro.AccesoDatos
             }
             else
             {
-                // Solo actualiza la tabla Final
-                return await ActualizarMuestraGeneralAsync(pMuestra, TBL_MUESTRAS_FINAL);
+                // Edición de muestra existente. Igual que el legacy
+                // (ActualizarMuestraFinal, nuevaMuestra=false, Conexion.cs:1182-1378):
+                // si todavía NO está en Final, se inserta en Poscampo + Final (primer
+                // guardado de una muestra que solo existía en Campo, p.ej. cargada por
+                // Buscar). Si ya está, se actualiza Final y, si es poscampo, también Poscampo.
+                bool existeFinal = await ExisteMuestraAsync(TBL_MUESTRAS_FINAL, pMuestra);
+                if (!existeFinal)
+                {
+                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO);
+                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL);
+                    return true;
+                }
+
+                bool ok = await ActualizarMuestraGeneralAsync(pMuestra, TBL_MUESTRAS_FINAL);
+                if (ok && SesionApp.EsUsuarioPoscampo)
+                    await ActualizarMuestraPoscampoAsync(pMuestra);
+                return ok;
             }
         }
 

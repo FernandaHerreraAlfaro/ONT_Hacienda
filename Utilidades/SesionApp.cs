@@ -28,5 +28,37 @@
         public static string FcFinal      { get; set; } = "";
         public static string FcDistritos  { get; set; } = "";
         public static string FcZonasH     { get; set; } = "";
+
+        // --- Resolución de nombre calificado (OWNER.Tabla) ---
+        // Bajo autenticación SO, OpenDataset EXIGE el nombre calificado (ej "SDE.Tabla");
+        // el nombre pelado da "the table was not found". Las tablas no configurables
+        // (Construcciones, catálogos, lote-tipo, Observaciones) se abren con nombre
+        // literal pelado → acá se les antepone el prefijo del esquema, derivado de una
+        // FC ya configurada (ej FcFinal "SDE.Muestras_Final" → "SDE.").
+
+        /// <summary>Prefijo de esquema/owner (ej "SDE."); "" si no se puede derivar (File GDB).</summary>
+        public static string PrefijoEsquema
+        {
+            get
+            {
+                string fc = !string.IsNullOrEmpty(FcFinal)     ? FcFinal
+                          : !string.IsNullOrEmpty(FcCampo)     ? FcCampo
+                          : !string.IsNullOrEmpty(FcPostCampo) ? FcPostCampo
+                          : !string.IsNullOrEmpty(FcDistritos) ? FcDistritos
+                          : !string.IsNullOrEmpty(FcZonasH)    ? FcZonasH
+                          : null;
+                if (!string.IsNullOrEmpty(fc) && fc.Contains('.'))
+                    return fc.Substring(0, fc.LastIndexOf('.') + 1);
+                return "";
+            }
+        }
+
+        /// <summary>Antepone el prefijo de esquema a un nombre pelado. Idempotente: si ya
+        /// viene calificado (tiene '.') o no hay prefijo, lo devuelve igual.</summary>
+        public static string Calificar(string tabla)
+        {
+            if (string.IsNullOrEmpty(tabla) || tabla.Contains('.')) return tabla;
+            return PrefijoEsquema + tabla;
+        }
     }
 }

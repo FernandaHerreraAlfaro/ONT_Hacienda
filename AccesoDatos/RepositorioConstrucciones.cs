@@ -16,9 +16,11 @@ namespace ONT_Hacienda_Pro.AccesoDatos
         //  Reemplaza: tablaConstrucciones, tablaTipologiasConstructivas,
         //             tablaDepreciacionEstado (variables sueltas en Conexion)
         // ---------------------------------------------------------------
-        private const string TBL_CONSTRUCCIONES = "Construcciones";
-        private const string TBL_TIPOLOGIAS = "TipologiasConstructivas";
-        private const string TBL_DEPRECIACION_ESTADO = "DepreciacionEstado";
+        // Calificadas con el esquema (ej "SDE.Construcciones") vía SesionApp.Calificar:
+        // bajo autenticación SO el nombre pelado da "the table was not found".
+        private static string TBL_CONSTRUCCIONES     => SesionApp.Calificar("Construcciones");
+        private static string TBL_TIPOLOGIAS         => SesionApp.Calificar("TipologiasConstructivas");
+        private static string TBL_DEPRECIACION_ESTADO => SesionApp.Calificar("DepreciacionEstado");
 
         private readonly Geodatabase _gdb;
 
@@ -228,6 +230,12 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                     using var row = cursor.Current;
                     op.Delete(row);
                 }
+
+                // Si no había construcciones que borrar, la operación queda vacía:
+                // op.Execute() devolvería false con "No edits producing database changes
+                // were found", pero NO es un error (p. ej. muestra nueva o sin construcciones).
+                if (op.IsEmpty)
+                    return;
 
                 if (!op.Execute())
                     throw new Exception(
