@@ -406,8 +406,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 _frentesRaw  = todosFrentes.OrderBy(f => f).ToArray();
                 _areasActual  = _areasRaw;
                 _frentesActual = _frentesRaw;
-                NumIterArea   = 0;
-                NumIterFrente = 0;
+                // Arranca en 1 como el legacy (numeroIteracion = 1): la primera pasada
+                // ya es "Iteración 1"; al refinar con selección pasa a 2.
+                NumIterArea   = 1;
+                NumIterFrente = 1;
                 _areaPI = _areaSI = _frentePI = null;
 
                 // Mostrar la lista CRUDA en ambos grids al consultar, igual que el
@@ -491,11 +493,17 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             await AsegurarDatosCargadosAsync(paraAreas: true);
             if (_areasRaw.Length == 0) return;
 
-            // Si hay filas seleccionadas → filtra por el rango de esas filas
-            if (FilasSeleccionadasAreas.Count > 1)
+            // 2ª iteración: refina al rango de las filas de CLASE seleccionadas, igual que
+            // el legacy (btnCargarRangos_Click con filasSeleccionadas > 1). Solo se toman
+            // filas con Rango > 0: las filas de relleno (más allá de las K clases) tienen
+            // Rango=0 y, si entraban al Min(), colapsaban el filtro a [0, max] → recalculaba
+            // sobre TODAS las áreas en vez de acotar.
+            var clasesSelArea = FilasSeleccionadasAreas.Where(f => f.Rango > 0).ToList();
+            bool refinarArea = clasesSelArea.Count > 1;
+            if (refinarArea)
             {
-                double min = FilasSeleccionadasAreas.Min(f => f.Rango);
-                double max = FilasSeleccionadasAreas.Max(f => f.Rango);
+                double min = clasesSelArea.Min(f => f.Rango);
+                double max = clasesSelArea.Max(f => f.Rango);
                 // Acumulativo (igual al legacy): cada iteración refina el conjunto
                 // ANTERIOR (_areasActual), no el raw completo.
                 _areasActual = Estadisticas.FiltrarRango(_areasActual, min, max);
@@ -526,7 +534,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 Max = aMax, Min = aMin, Rango = rango, Intervalo = intervalo,
                 Clases = int.TryParse(CantClasesArea, out int ccA) ? ccA : 10
             };
-            if (FilasSeleccionadasAreas.Count > 1) _areaSI = snapA;
+            if (refinarArea) _areaSI = snapA;
             else { _areaPI = snapA; _areaSI = null; }
 
             MensajeEstado  = $"Áreas calculadas — Iteración {NumIterArea}. N={_areasActual.Length}";
@@ -542,10 +550,14 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             await AsegurarDatosCargadosAsync(paraAreas: false);
             if (_frentesRaw.Length == 0) return;
 
-            if (FilasSeleccionadasFrente.Count > 1)
+            // Solo filas de CLASE reales (Rango > 0); ver nota en CalcularLoteTipoAreaAsync:
+            // las filas de relleno (Rango=0) colapsaban el filtro a [0, max] → tomaba todo.
+            var clasesSelFrente = FilasSeleccionadasFrente.Where(f => f.Rango > 0).ToList();
+            bool refinarFrente = clasesSelFrente.Count > 1;
+            if (refinarFrente)
             {
-                double min = FilasSeleccionadasFrente.Min(f => f.Rango);
-                double max = FilasSeleccionadasFrente.Max(f => f.Rango);
+                double min = clasesSelFrente.Min(f => f.Rango);
+                double max = clasesSelFrente.Max(f => f.Rango);
                 // Acumulativo (igual al legacy): refina el conjunto ANTERIOR.
                 _frentesActual = Estadisticas.FiltrarRango(_frentesActual, min, max);
                 NumIterFrente++;
@@ -564,7 +576,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             CoefVarFrente    = Math.Round(cv * 100, 2);
 
             // Snapshot para el DF: el bloque de frentes usa la iteración 1 (pase completo).
-            if (FilasSeleccionadasFrente.Count <= 1)
+            if (!refinarFrente)
                 _frentePI = new SnapDistribucion
                 {
                     FrenteRow = new FrentesLoteTipo
