@@ -447,10 +447,13 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                 bool existeFinal = await ExisteMuestraAsync(TBL_MUESTRAS_FINAL, pMuestra);
                 if (!existeFinal)
                 {
-                    // Llama al método genérico de inserción que te pasé en mi mensaje anterior,
-                    // solo que ahora apuntando a la tabla correcta.
-                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO);
-                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL);
+                    // La geometría SIEMPRE se copia del punto que ya existe en Campo,
+                    // igual que el legacy (InsertarMuestraFinal → SHAPE = ObtenerShape,
+                    // Conexion.cs:1781). Sin SHAPE, el Create en un FC de puntos falla y
+                    // la muestra no se crea en Final.
+                    var geom = await ObtenerGeometriaDesdeCampoAsync(pMuestra);
+                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO, geom);
+                    return await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL, geom);
                 }
                 return exitoCampo;
             }
@@ -464,9 +467,10 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                 bool existeFinal = await ExisteMuestraAsync(TBL_MUESTRAS_FINAL, pMuestra);
                 if (!existeFinal)
                 {
-                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO);
-                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL);
-                    return true;
+                    // Copiar geometría del punto de Campo (ver nota arriba).
+                    var geom = await ObtenerGeometriaDesdeCampoAsync(pMuestra);
+                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO, geom);
+                    return await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL, geom);
                 }
 
                 bool ok = await ActualizarMuestraGeneralAsync(pMuestra, TBL_MUESTRAS_FINAL);
@@ -474,6 +478,29 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                     await ActualizarMuestraPoscampoAsync(pMuestra);
                 return ok;
             }
+        }
+
+        // --- GEOMETRÍA DESDE CAMPO ---
+        //  Réplica del legacy ObtenerShape (Conexion.cs:2544): el punto de una muestra
+        //  SIEMPRE nace en MuestrasCampo (captura de campo). Al promoverla a Poscampo/Final
+        //  se copia ESA geometría; devuelve null si la muestra aún no existe en Campo.
+        private async Task<ArcGIS.Core.Geometry.Geometry> ObtenerGeometriaDesdeCampoAsync(Muestra m)
+        {
+            return await QueuedTask.Run<ArcGIS.Core.Geometry.Geometry>(() =>
+            {
+                string where = $"CODIGO_PROVINCIA = '{m.CodigoProvincia}' AND CODIGO_CANTON = '{m.CodigoCanton}' " +
+                               $"AND CODIGO_DISTRITO = '{m.CodigoDistrito}' AND cod_zonaH = '{m.CodZonah}' " +
+                               $"AND NU_MUESTRA = {m.NumeroMuestra}";
+
+                using (var fc = _gdb.OpenDataset<FeatureClass>(TBL_MUESTRAS_CAMPO))
+                using (var cursor = fc.Search(new QueryFilter { WhereClause = where }, false))
+                {
+                    if (cursor.MoveNext())
+                        using (var feat = (Feature)cursor.Current)
+                            return feat.GetShape();
+                }
+                return null;
+            });
         }
 
         // --- HELPER DE VERIFICACIÓN ---

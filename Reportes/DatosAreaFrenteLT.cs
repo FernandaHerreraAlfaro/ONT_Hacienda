@@ -17,6 +17,12 @@ namespace ONT_Hacienda_Pro.Reportes
         public AreasLoteTipo   AreaIter2   { get; set; }
         public FrentesLoteTipo FrenteIter1 { get; set; }
 
+        // Filas del grid tal cual (valor, rango, frecuencia) por iteración, para la
+        // plantilla del legacy (ServicioReportes.GenerarReporteDFLegacy).
+        public System.Collections.Generic.List<DistribucionItem> FilasArea1   { get; set; }
+        public System.Collections.Generic.List<DistribucionItem> FilasArea2   { get; set; }
+        public System.Collections.Generic.List<DistribucionItem> FilasFrente1 { get; set; }
+
         // Parámetros String
         public string AreaFinal     { get; set; } = "";
         public string FrenteFinal   { get; set; } = "";

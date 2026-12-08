@@ -338,5 +338,30 @@ namespace ONT_Hacienda_Pro.Objetos
                 return $"{codProvincia}{codCanton}{codDistrito}{prefijo}{num}";
             }
         }
+
+        // ---- Columnas del grid "Lote a Valorar" (Valor Zonal), igual al legacy dgvLoteValorar.
+        // No se persisten tal cual: se traducen al guardar (ver ValorZonalViewModel.GuardarAsync).
+
+        // "Clase de Suelo": el grid la muestra/edita NUMÉRICA (1..8) y en la BD se guarda en
+        // ROMANO (I..VIII) en CODIGO_TIPO_USO_TIERRA, como el legacy (PostProceso.cs:3647/3778).
+        static readonly string[] Romanos = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
+        public string ClaseSueloNumero
+        {
+            get
+            {
+                int i = Array.IndexOf(Romanos, (codTipoUsoTierra ?? "").Trim().ToUpperInvariant());
+                return i >= 0 ? (i + 1).ToString() : (codTipoUsoTierra ?? "");
+            }
+            set
+            {
+                string v = (value ?? "").Trim();
+                codTipoUsoTierra = int.TryParse(v, out int n) && n >= 1 && n <= 8 ? Romanos[n - 1] : v;
+            }
+        }
+
+        // "Tipo Residencia" / "Tipo Comercial": código de construcción de TIPO_USO_OFICINA.
+        // Al guardar: Comercial C* → uso 1, I* → uso 3; si no, Residencia → uso 2 (legacy :3829).
+        public string TipoResidencia { get; set; } = "";
+        public string TipoComercial  { get; set; } = "";
     }
 }

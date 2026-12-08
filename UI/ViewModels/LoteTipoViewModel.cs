@@ -67,6 +67,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         [ObservableProperty] private double _coefVarArea;
         [ObservableProperty] private string _areaLoteTipo    = "";
         [ObservableProperty] private int    _numIterArea     = 0;
+        // Radio "Iteración #1/#2" (como rBtnIteracion1/2 del legacy): al Guardar decide en
+        // qué bloque del reporte DF queda la distribución actual. Se sugiere según la
+        // iteración calculada, pero el usuario lo puede cambiar.
+        [ObservableProperty] private int    _iterGuardarArea = 1;
 
         // Filas seleccionadas en el DataGrid de Áreas — se setea desde code-behind
         public List<DistribucionItem> FilasSeleccionadasAreas { get; set; } = new();
@@ -85,6 +89,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         [ObservableProperty] private double _coefVarFrente;
         [ObservableProperty] private string _frenteLoteTipo  = "";
         [ObservableProperty] private int    _numIterFrente   = 0;
+        // Radio "Iteración #1/#2" de frentes (rBtnIteracion1F/2F del legacy). El DF solo
+        // usa la #1 de frentes; la #2 solo guarda en la BD, igual que el legacy.
+        [ObservableProperty] private int    _iterGuardarFrente = 1;
 
         // Filas seleccionadas en el DataGrid de Frentes — se setea desde code-behind
         public List<DistribucionItem> FilasSeleccionadasFrente { get; set; } = new();
@@ -101,6 +108,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         private double[] _frentesRaw   = Array.Empty<double>();
         private double[] _areasActual  = Array.Empty<double>();
         private double[] _frentesActual = Array.Empty<double>();
+        // Pares (Área, Frente) por predio: "Generar Frentes" toma los frentes de los
+        // MISMOS predios cuya área quedó en la clase seleccionada (ver GenerarFrente).
+        private List<(double Area, double Frente)> _paresPredios = new();
 
         // Snapshots por iteración para el reporte DF (Área/Frente).
         // _areaPI = áreas iter.1, _areaSI = áreas iter.2, _frentePI = frentes iter.1
@@ -112,6 +122,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         {
             public AreasLoteTipo   AreaRow;
             public FrentesLoteTipo FrenteRow;
+            // Copia de las filas del grid (valor, rango, frecuencia) para el DF del legacy.
+            public List<DistribucionItem> Filas;
             public double Max, Min, Rango, Intervalo;
             public int    Clases;
         }
@@ -157,16 +169,17 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             SubZona1 = ""; SubZona2 = ""; IndiceSubZona = -1;
 
             CantClasesArea = "10"; AreaMin = 0; AreaMax = 0; RangoArea = 0; IntervaloArea = 0;
-            PromedioArea = 0; DesviacionArea = 0; CoefVarArea = 0; AreaLoteTipo = ""; NumIterArea = 0;
+            PromedioArea = 0; DesviacionArea = 0; CoefVarArea = 0; AreaLoteTipo = ""; NumIterArea = 0; IterGuardarArea = 1;
 
             CantClasesFrente = "10"; FrenteMin = 0; FrenteMax = 0; RangoFrente = 0; IntervaloFrente = 0;
-            PromedioFrente = 0; DesviacionFrente = 0; CoefVarFrente = 0; FrenteLoteTipo = ""; NumIterFrente = 0;
+            PromedioFrente = 0; DesviacionFrente = 0; CoefVarFrente = 0; FrenteLoteTipo = ""; NumIterFrente = 0; IterGuardarFrente = 1;
 
             // Datos brutos y snapshots de iteración
             _areasRaw = Array.Empty<double>();
             _frentesRaw = Array.Empty<double>();
             _areasActual = Array.Empty<double>();
             _frentesActual = Array.Empty<double>();
+            _paresPredios = new();
             _areaPI = null; _areaSI = null; _frentePI = null;
 
             Observaciones = "";
@@ -369,8 +382,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 var repoCat     = new RepositorioCatalogos(gdb);
                 string tipoZona = EsRuralLT ? "R" : "U";
 
-                var todasAreas  = new List<double>();
-                var todosFrentes = new List<double>();
+                var todosPares = new List<(double Area, double Frente)>();
 
                 foreach (var zona in ZonasAgregadas)
                 {
@@ -381,35 +393,36 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     string codigoZonaField =
                         $"{zona.CodProvincia}{zona.CodCanton}-{zona.CodDistrito}-{zona.CodZonaHomogenea}";
 
-                    var areas   = await repo.ObtenerAreasPrediosAsync(codigoZonaField,  tipoZona, zona.TipoUrbano);
-                    var frentes = await repo.ObtenerFrentesPrediosAsync(codigoZonaField, tipoZona, zona.TipoUrbano);
+                    // Una sola lectura por predio (Área + Frente juntos) para conservar
+                    // la relación predio→frente que necesita "Generar Frentes".
+                    var pares = await repo.ObtenerParesPrediosAsync(codigoZonaField, tipoZona, zona.TipoUrbano);
 
                     // Fallback ESPACIAL: si el campo CODIGO_ZONA_HOMEGENEA no está poblado
                     // en Predios (da 0), usar el polígono de la Zona Homogénea como filtro.
                     // No cambia ningún cálculo posterior: solo determina qué predios entran.
-                    if (areas.Count == 0 && frentes.Count == 0)
+                    if (pares.Count == 0)
                     {
                         var geomZona = await repoCat.ObtenerGeometriaZonaHomogeneaAsync(
                             zona.CodProvincia, zona.CodCanton, zona.CodDistrito, zona.CodZonaHomogenea);
                         if (geomZona != null)
-                        {
-                            areas   = await repo.ObtenerAreasPrediosPorGeometriaAsync(geomZona,  codigoZonaField, tipoZona, zona.TipoUrbano);
-                            frentes = await repo.ObtenerFrentesPrediosPorGeometriaAsync(geomZona, codigoZonaField, tipoZona, zona.TipoUrbano);
-                        }
+                            pares = await repo.ObtenerParesPrediosAsync(codigoZonaField, tipoZona, zona.TipoUrbano, geomZona);
                     }
 
-                    todasAreas.AddRange(areas.Where(a => a > 0));
-                    todosFrentes.AddRange(frentes.Where(f => f > 0));
+                    todosPares.AddRange(pares);
                 }
 
-                _areasRaw    = todasAreas.OrderBy(a => a).ToArray();
-                _frentesRaw  = todosFrentes.OrderBy(f => f).ToArray();
+                // Mismos conjuntos que antes (áreas > 0 y frentes > 0, cada uno por su lado):
+                // el histograma/iteraciones de áreas y la 1ª pasada de frentes no cambian.
+                _paresPredios = todosPares;
+                _areasRaw    = todosPares.Where(p => p.Area > 0).Select(p => p.Area).OrderBy(a => a).ToArray();
+                _frentesRaw  = todosPares.Where(p => p.Frente > 0).Select(p => p.Frente).OrderBy(f => f).ToArray();
                 _areasActual  = _areasRaw;
                 _frentesActual = _frentesRaw;
                 // Arranca en 1 como el legacy (numeroIteracion = 1): la primera pasada
                 // ya es "Iteración 1"; al refinar con selección pasa a 2.
                 NumIterArea   = 1;
                 NumIterFrente = 1;
+                IterGuardarArea = IterGuardarFrente = 1;
                 _areaPI = _areaSI = _frentePI = null;
 
                 // Mostrar la lista CRUDA en ambos grids al consultar, igual que el
@@ -522,20 +535,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             DesviacionArea = Math.Round(desv, 2);
             CoefVarArea    = Math.Round(cv * 100, 2);
 
-            // Snapshot para el DF: PI = pase completo, SI = pase refinado por selección.
-            var snapA = new SnapDistribucion
-            {
-                AreaRow = new AreasLoteTipo
-                {
-                    Areas      = DistribucionAreas.Select(d => d.Valor).ToArray(),
-                    Rangos     = DistribucionAreas.Select(d => (int)Math.Round(d.Rango)).ToArray(),
-                    Frecuencia = DistribucionAreas.Select(d => d.Frecuencia).ToArray()
-                },
-                Max = aMax, Min = aMin, Rango = rango, Intervalo = intervalo,
-                Clases = int.TryParse(CantClasesArea, out int ccA) ? ccA : 10
-            };
-            if (refinarArea) _areaSI = snapA;
-            else { _areaPI = snapA; _areaSI = null; }
+            // El snapshot para el DF ya NO se toma aquí: se toma al "Guardar Iteración"
+            // según el radio #1/#2, como el legacy. Solo se sugiere el radio.
+            IterGuardarArea = NumIterArea >= 2 ? 2 : 1;
 
             MensajeEstado  = $"Áreas calculadas — Iteración {NumIterArea}. N={_areasActual.Length}";
         }
@@ -575,19 +577,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             DesviacionFrente = Math.Round(desv, 2);
             CoefVarFrente    = Math.Round(cv * 100, 2);
 
-            // Snapshot para el DF: el bloque de frentes usa la iteración 1 (pase completo).
-            if (!refinarFrente)
-                _frentePI = new SnapDistribucion
-                {
-                    FrenteRow = new FrentesLoteTipo
-                    {
-                        Frentes    = DistribucionFrente.Select(d => d.Valor).ToArray(),
-                        Rangos     = DistribucionFrente.Select(d => (int)Math.Round(d.Rango)).ToArray(),
-                        Frecuencia = DistribucionFrente.Select(d => d.Frecuencia).ToArray()
-                    },
-                    Max = fMax, Min = fMin, Rango = rango, Intervalo = intervalo,
-                    Clases = int.TryParse(CantClasesFrente, out int ccF) ? ccF : 10
-                };
+            // Snapshot del DF: se toma al "Guardar Iteración" con radio #1 (ver GuardarFrenteAsync).
+            IterGuardarFrente = NumIterFrente >= 2 ? 2 : 1;
 
             MensajeEstado    = $"Frentes calculados — Iteración {NumIterFrente}. N={_frentesActual.Length}";
         }
@@ -599,79 +590,74 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         [RelayCommand]
         private void GenerarFrente()
         {
-            // Réplica de btnObtenerFrentesAreas_Click: toma las filas seleccionadas
-            // en el grid de ÁREAS (la clase modal) y extrae los frentes en esas MISMAS
-            // posiciones de fila del grid de Frentes, dejándolos como el conjunto de
-            // trabajo. Luego el usuario da "Calcular Lote Tipo Frente" (2 pasos, como el legacy).
-            if (FilasSeleccionadasAreas == null || FilasSeleccionadasAreas.Count == 0)
+            // CORRECCIÓN respecto al legacy (btnObtenerFrentesAreas_Click). El legacy tomaba
+            // las POSICIONES de las filas seleccionadas en el grid de áreas y extraía los
+            // frentes en esas mismas posiciones del grid de frentes. Pero áreas y frentes
+            // venían de consultas separadas (cada una descartando sus ceros) y en distinto
+            // orden: la fila i de áreas NO era el mismo predio que la fila i de frentes →
+            // frentes de otros predios (en el Pro, con ambas listas ordenadas, siempre los
+            // MÁS CHICOS de la zona). Ahora: frentes de los MISMOS predios cuya área cae en
+            // la clase seleccionada. Sigue siendo en 2 pasos (luego "Calcular Lote Tipo Frente").
+            if (_paresPredios.Count == 0 || _areasActual.Length == 0)
             {
-                MensajeEstado = "Debe seleccionar las filas (clase modal) en el grid de Áreas.";
+                MensajeEstado = "No hay datos cargados. Usá 'Consultar' y 'Calcular Lote Tipo Área' primero.";
                 return;
             }
 
-            // Fuente = frentes mostrados en el grid; si aún no se calcularon, el raw.
-            var fuente = DistribucionFrente.Count > 0
-                ? DistribucionFrente.Select(d => d.Valor).ToList()
-                : _frentesRaw.ToList();
-            if (fuente.Count == 0)
+            // Rango de áreas = conjunto vigente tras las iteraciones de área; si además hay
+            // >1 filas de CLASE seleccionadas (Rango > 0), se acota a esos límites (mismo
+            // criterio que la iteración de áreas).
+            double min = _areasActual.Min();
+            double max = _areasActual.Max();
+            var clasesSel = (FilasSeleccionadasAreas ?? new List<DistribucionItem>())
+                .Where(f => f.Rango > 0).ToList();
+            if (clasesSel.Count > 1)
             {
-                MensajeEstado = "No hay frentes cargados. Usá 'Consultar' / 'Calcular Lote Tipo Frente' primero.";
-                return;
+                min = Math.Max(min, clasesSel.Min(f => f.Rango));
+                max = Math.Min(max, clasesSel.Max(f => f.Rango));
             }
 
-            // Índices de las filas de área seleccionadas → rango contiguo (igual al legacy:
-            // ultimoIndice = índice mayor, primerIndice = ultimoIndice - cantidad + 1).
-            var indices = FilasSeleccionadasAreas
-                .Select(f => DistribucionAreas.IndexOf(f))
-                .Where(i => i >= 0)
-                .ToList();
-            if (indices.Count == 0)
-            {
-                MensajeEstado = "La selección de Áreas no es válida.";
-                return;
-            }
-
-            int ultimoIndice = indices.Max();
-            int primerIndice = ultimoIndice - FilasSeleccionadasAreas.Count + 1;
-            if (primerIndice < 0) primerIndice = 0;
-
-            // Extraer los frentes en esas MISMAS posiciones (mapeo posicional del legacy).
-            var extraidos = new List<double>();
-            for (int i = primerIndice; i <= ultimoIndice && i < fuente.Count; i++)
-                if (fuente[i] != 0) extraidos.Add(fuente[i]);
+            var predios   = _paresPredios.Where(p => p.Area > 0 && p.Area >= min && p.Area <= max).ToList();
+            var extraidos = predios.Where(p => p.Frente > 0).Select(p => p.Frente).OrderBy(f => f).ToList();
+            int sinFrente = predios.Count - extraidos.Count;
 
             if (extraidos.Count == 0)
             {
-                MensajeEstado = "No hay frentes en las posiciones de las áreas seleccionadas.";
+                MensajeEstado = $"Ningún predio con área entre {min:N2} y {max:N2} tiene frente.";
                 return;
             }
 
             // Dejar ese subconjunto como el conjunto de trabajo del grid de Frentes.
             _frentesActual = extraidos.ToArray();
             NumIterFrente = 1;
+            IterGuardarFrente = 1;
             FilasSeleccionadasFrente = new List<DistribucionItem>();
 
             DistribucionFrente.Clear();
             foreach (var f in extraidos)
                 DistribucionFrente.Add(new DistribucionItem { Valor = Math.Round(f, 2), Rango = 0, Frecuencia = 0 });
 
-            MensajeEstado = $"Frentes de la clase modal generados: {extraidos.Count}. Ahora dale 'Calcular Lote Tipo Frente'.";
+            MensajeEstado = $"Frentes de {extraidos.Count} predios con área entre {min:N2} y {max:N2}" +
+                            (sinFrente > 0 ? $" ({sinFrente} sin frente, omitidos)" : "") +
+                            ". Ahora dale 'Calcular Lote Tipo Frente'.";
         }
 
         // ===============================================================
         //  VER REPORTE COMPLETO — exporta los 2 Excel de Lote Tipo,
         //  para el tipoZona seleccionado (rural EsRuralLT / urbano):
-        //    DF-...xlsx = Área/Frente (ClosedXML, ver GeneradorDF)
-        //    AE-...xlsx = Valores con factores (Report6/6U + subreportes)
+        //    DF-...xlsx = Área/Frente (ReportAreaFrenteLT.rdlc del legacy)
+        //    AE-...xlsx = Valores con factores (Report6/6U + subreportes Report7/8)
         //  Pide una carpeta, auto-nombra ambos archivos y los abre.
         //  Equivalente a btnReporteAreasLoteTipo_Click del legacy.
         // ===============================================================
         [RelayCommand]
         private async Task VerReporteCompletoAsync()
         {
-            if (_areaPI == null)
+            // El legacy solo arma el DF con las 2 iteraciones de área guardadas
+            // (cantidadIteracionesAreas == 2); si no, el reporte salía vacío.
+            if (_areaPI == null || _areaSI == null)
             {
-                MensajeEstado = "Primero calculá las áreas antes de generar el reporte.";
+                MensajeEstado = "Guardá la Iteración #1 y la Iteración #2 de áreas (radio + 'Guardar Iteración') antes de generar el reporte.";
                 return;
             }
             if (ZonasAgregadas.Count == 0)
@@ -702,34 +688,20 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             MensajeEstado = "Generando reportes...";
             try
             {
-                // ---- DF (Área/Frente) — 2 hojas (rural + urbana), como la referencia ----
-                // El tipo seleccionado se arma con los snapshots de iteración (lo que
-                // calculaste en pantalla); el OTRO tipo se recalcula desde Predios
-                // (iteración 1, pase completo).
-                var partesZ = (z.CodZonaHomogenea ?? "").Split('/');
-                string zRural  = partesZ.FirstOrDefault(p => p.TrimStart().StartsWith("R", StringComparison.OrdinalIgnoreCase))
-                                 ?? (partesZ.Length == 1 ? partesZ[0] : null);
-                string zUrbano = partesZ.FirstOrDefault(p => p.TrimStart().StartsWith("U", StringComparison.OrdinalIgnoreCase))
-                                 ?? (partesZ.Length == 1 ? partesZ[0] : null);
-                string dispRural  = zRural  != null ? $"{z.CodProvincia}{z.CodCanton}-{z.CodDistrito}-{zRural}"  : "";
-                string dispUrbano = zUrbano != null ? $"{z.CodProvincia}{z.CodCanton}-{z.CodDistrito}-{zUrbano}" : "";
+                // Igual al legacy (btnReporteAreasLoteTipo_Click): SOLO el tipoZona
+                // seleccionado, con las plantillas RDLC originales. (La versión con 2 hojas
+                // y fórmulas vivas — GeneradorDF/GeneradorAE, GenerarAEDosHojasAsync,
+                // RecomputarDFOtroTipoAsync — queda en el código sin usar, por si el
+                // cliente la pide como mejora.)
 
-                DatosAreaFrenteLT dfRural, dfUrbano;
-                if (EsRuralLT)
-                {
-                    dfRural  = ConstruirDatosDF(dispRural);
-                    dfUrbano = await RecomputarDFOtroTipoAsync(z, "U", zUrbano, dispUrbano);
-                }
-                else
-                {
-                    dfUrbano = ConstruirDatosDF(dispUrbano);
-                    dfRural  = await RecomputarDFOtroTipoAsync(z, "R", zRural, dispRural);
-                }
-                byte[] bytesDF = ServicioReportes.GenerarReporteAreaFrenteLT(dfRural, dfUrbano);
+                // ---- DF (Área/Frente) — ReportAreaFrenteLT.rdlc con los snapshots de iteración ----
+                string codZonaDF = $"{z.CodProvincia}{z.CodCanton}-{z.CodDistrito}-{zonaEfectiva}";
+                byte[] bytesDF = ServicioReportes.GenerarReporteDFLegacy(ConstruirDatosDF(codZonaDF));
                 File.WriteAllBytes(rutaDF, bytesDF);
 
-                // ---- AE (Valores con factores, 2 hojas rural+urbano) — datos desde la BD ----
-                byte[] bytesAE = await GenerarAEDosHojasAsync(z, codigoDistrito);
+                // ---- AE (Valores con factores) — Report6/6U + Report7/8, datos desde la BD ----
+                // 1 = urbano, 2 = rural (igual al legacy).
+                byte[] bytesAE = await GenerarAELegacyAsync(z, codigoDistrito, EsRuralLT ? "2" : "1");
 
                 var generados = new List<string> { rutaDF };
                 if (bytesAE != null)
@@ -775,6 +747,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 AreaIter1     = _areaPI?.AreaRow,
                 AreaIter2     = _areaSI?.AreaRow,
                 FrenteIter1   = _frentePI?.FrenteRow,
+                FilasArea1    = _areaPI?.Filas,
+                FilasArea2    = _areaSI?.Filas,
+                FilasFrente1  = _frentePI?.Filas,
                 AreaMaxPI = _areaPI?.Max ?? 0,   AreaMinPI = _areaPI?.Min ?? 0,
                 RangoAreaPI = _areaPI?.Rango ?? 0, CClasesAreaPI = _areaPI?.Clases ?? 0, IntervaloAPI = _areaPI?.Intervalo ?? 0,
                 AreaMaxSI = _areaSI?.Max ?? 0,   AreaMinSI = _areaSI?.Min ?? 0,
@@ -887,36 +862,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             string zonaDisplay = $"{z.CodProvincia}{z.CodCanton}-{z.CodDistrito}-{(esUrbano ? "U" : "R")}{numZona}";
 
             var bloque = new GeneradorAE.BloqueAE { EsUrbano = esUrbano, Zona = zonaDisplay, Presente = false };
-            if (string.IsNullOrWhiteSpace(zonaQuery)) return bloque;
 
-            string concatenado = codigoDistrito + zonaQuery;
-            var gdb    = await AppDbContext.ObtenerConexionAsync();
-            var repoLP = new RepositorioLotesYPredios(gdb);
-            var repoMu = new RepositorioMuestras(gdb);
-
-            var ltt = await repoLP.ObtenerLotesTipoTotalAsync("", concatenado, codTipoZona);
-            if (ltt == null || ltt.Count == 0) return bloque;   // hoja vacía (solo encabezados)
-
-            var loteTipoUso = await repoLP.ObtenerTipoUsoOficinaAsync(codigoDistrito, zonaQuery);
-            foreach (var c in ltt)
-                if (loteTipoUso != null && c.CodTipoZona == "1")
-                {
-                    c.CodigoTipoUsoZona      = loteTipoUso.CodigoTipoUsoZona;
-                    c.CodigoTipoConstruccion = loteTipoUso.CodigoTipoConstruccion;
-                }
-
-            var muestrasLT = (await repoLP.ObtenerMuestrasLoteTipoAsync(concatenado, codTipoZona))
-                             .OrderBy(x => x.NuMuestra).ToList();
-            var muestras = await repoMu.ObtenerMuestrasFinalAsync(
-                z.CodProvincia, z.CodCanton, z.CodDistrito, zonaQuery);
-
-            // Separar rural/urbano por área (igual al legacy obtenerMuestrasRuralUrbano).
-            var filtradas = FiltrarMuestrasRuralUrbano(codTipoZona, muestras);
-
-            // Conservar solo las muestras que están en muestrasLoteTipo, y normalizar TipoZona
-            var soloEnLT = filtradas
-                .Where(m => muestrasLT.Any(mlt => mlt.NuMuestra == m.NumeroMuestra))
-                .ToList();
+            var datosAE = await CargarDatosAEAsync(z, codigoDistrito, codTipoZona);
+            if (datosAE == null) return bloque;   // hoja vacía (solo encabezados)
+            var (ltt, soloEnLT, _) = datosAE.Value;
             foreach (var m in soloEnLT)
                 m.TipoZona = (m.TipoZona == "1") ? "U" : "R";
 
@@ -969,6 +918,113 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             return bloque;
         }
 
+        // Datos del AE desde la BD para un tipoZona ("2" rural / "1" urbano). Port fiel de
+        // ExportarReporteAE del legacy (PostProceso.cs:2719). Devuelve null si no hay Lote
+        // Tipo guardado. Las muestras salen filtradas a las que están en MuestrasLoteTipo.
+        private async Task<(List<LotesTipoTotal> ltt, List<Muestra> muestras, List<MuestrasLoteTipo> muestrasLT)?>
+            CargarDatosAEAsync(ZonaLoteTipo z, string codigoDistrito, string codTipoZona)
+        {
+            // Zona COMPLETA (dual "R07/U07"): lote y muestras se guardan con la dual.
+            string zonaQuery = z.CodZonaHomogenea ?? "";
+            if (string.IsNullOrWhiteSpace(zonaQuery)) return null;
+
+            string concatenado = codigoDistrito + zonaQuery;
+            var gdb    = await AppDbContext.ObtenerConexionAsync();
+            var repoLP = new RepositorioLotesYPredios(gdb);
+            var repoMu = new RepositorioMuestras(gdb);
+
+            var ltt = await repoLP.ObtenerLotesTipoTotalAsync("", concatenado, codTipoZona);
+            if (ltt == null || ltt.Count == 0) return null;
+
+            var loteTipoUso = await repoLP.ObtenerTipoUsoOficinaAsync(codigoDistrito, zonaQuery);
+            foreach (var c in ltt)
+                if (loteTipoUso != null && c.CodTipoZona == "1")
+                {
+                    c.CodigoTipoUsoZona      = loteTipoUso.CodigoTipoUsoZona;
+                    c.CodigoTipoConstruccion = loteTipoUso.CodigoTipoConstruccion;
+                }
+
+            var muestrasLT = (await repoLP.ObtenerMuestrasLoteTipoAsync(concatenado, codTipoZona))
+                             .OrderBy(x => x.NuMuestra).ToList();
+            var muestras = await repoMu.ObtenerMuestrasFinalAsync(
+                z.CodProvincia, z.CodCanton, z.CodDistrito, zonaQuery);
+
+            List<Muestra> filtradas;
+            if (zonaQuery.Length == 3 && codTipoZona == "1")
+            {
+                // Zona urbana simple (ej. "U03"): el legacy toma las muestras con TipoZona "1".
+                filtradas = muestras.Where(m => m.TipoZona == "1").ToList();
+                foreach (var m in filtradas) m.TipoZona = "U";
+            }
+            else
+            {
+                // Separar rural/urbano por área (legacy obtenerMuestrasRuralUrbano).
+                filtradas = FiltrarMuestrasRuralUrbano(codTipoZona, muestras);
+            }
+
+            // Conservar solo las muestras que están en MuestrasLoteTipo.
+            var soloEnLT = filtradas
+                .Where(m => muestrasLT.Any(mlt => mlt.NuMuestra == m.NumeroMuestra))
+                .ToList();
+
+            return (ltt, soloEnLT, muestrasLT);
+        }
+
+        // AE con la PLANTILLA DEL LEGACY (Report6/Report6U + subreportes Report7/Report8),
+        // un solo tipoZona, igual que ReporteCalculoValorZonal/U. Devuelve null si no hay
+        // Lote Tipo guardado para la zona/tipo.
+        private async Task<byte[]> GenerarAELegacyAsync(ZonaLoteTipo z, string codigoDistrito, string codTipoZona)
+        {
+            var datosAE = await CargarDatosAEAsync(z, codigoDistrito, codTipoZona);
+            if (datosAE == null) return null;
+            var (ltt, muestras, muestrasLT) = datosAE.Value;
+
+            // Igual al ctor del legacy: "INDICAR EL TIPO DE LOTE" ...
+            foreach (var m in muestras)
+                m.TipoZona = (m.TipoZona == "1") ? "U" : "R";
+
+            // ... y MuestrasLoteTipo en el mismo orden que las muestras (Report7 y Report8
+            // se leen fila a fila en paralelo).
+            var muestrasLT2 = new List<MuestrasLoteTipo>();
+            foreach (var m in muestras)
+                muestrasLT2.AddRange(muestrasLT.Where(x => x.NuMuestra == (int)m.NumeroMuestra));
+
+            return codTipoZona == "1"
+                ? ServicioReportes.GenerarReporteValorZonalU(ltt, muestras, muestrasLT2)
+                : ServicioReportes.GenerarReporteValorZonal(ltt, muestras, muestrasLT2);
+        }
+
+        // Snapshot de la distribución que está en pantalla (grid + estadísticos), igual a
+        // lo que el legacy guardaba en btnGuardarIteración_Click / button4_Click.
+        private SnapDistribucion CrearSnapArea() => new SnapDistribucion
+        {
+            AreaRow = new AreasLoteTipo
+            {
+                Areas      = DistribucionAreas.Select(d => d.Valor).ToArray(),
+                Rangos     = DistribucionAreas.Select(d => (int)Math.Round(d.Rango)).ToArray(),
+                Frecuencia = DistribucionAreas.Select(d => d.Frecuencia).ToArray()
+            },
+            Filas = CopiarFilas(DistribucionAreas),
+            Max = AreaMax, Min = AreaMin, Rango = RangoArea, Intervalo = IntervaloArea,
+            Clases = int.TryParse(CantClasesArea, out int c) ? c : 10
+        };
+
+        private SnapDistribucion CrearSnapFrente() => new SnapDistribucion
+        {
+            FrenteRow = new FrentesLoteTipo
+            {
+                Frentes    = DistribucionFrente.Select(d => d.Valor).ToArray(),
+                Rangos     = DistribucionFrente.Select(d => (int)Math.Round(d.Rango)).ToArray(),
+                Frecuencia = DistribucionFrente.Select(d => d.Frecuencia).ToArray()
+            },
+            Filas = CopiarFilas(DistribucionFrente),
+            Max = FrenteMax, Min = FrenteMin, Rango = RangoFrente, Intervalo = IntervaloFrente,
+            Clases = int.TryParse(CantClasesFrente, out int c) ? c : 10
+        };
+
+        private static List<DistribucionItem> CopiarFilas(IEnumerable<DistribucionItem> filas) =>
+            filas.Select(d => new DistribucionItem { Valor = d.Valor, Rango = d.Rango, Frecuencia = d.Frecuencia }).ToList();
+
         // Códigos de dominio (via, clase de suelo, hidrología, ubicación) guardados como
         // string; el AE los usa como número en las fórmulas de factores.
         private static double ParseCod(string s) =>
@@ -1013,9 +1069,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         //  GUARDAR ITERACIÓN — ÁREAS
         //  Réplica de btnGuardarIteración_Click (PostProceso.cs:5084):
         //  valida SOLO el Área Lote Tipo y persiste SOLO AREA_TIPO (upsert),
-        //  sin exigir el frente. El snapshot del reporte DF (PI/SI) ya se captura
-        //  automáticamente al Calcular, así que el radio Iteración #1/#2 solo
-        //  refleja la iteración actual.
+        //  sin exigir el frente. Además, como el legacy, toma el snapshot del
+        //  reporte DF según el radio Iteración #1/#2 (IterGuardarArea).
         // ===============================================================
         [RelayCommand]
         private async Task GuardarAreaAsync()
@@ -1045,7 +1100,12 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     await repo.AgregarAreaLoteTipoAsync(ltt);
                 }
 
-                MensajeEstado = $"Iteración #{NumIterArea} (Área) guardada — {ZonasAgregadas.Count} zona(s).";
+                // Igual al legacy: la distribución ACTUAL del grid queda como la iteración
+                // del radio para el reporte DF (#1 → bloque PI, #2 → bloque SI).
+                if (IterGuardarArea == 2) _areaSI = CrearSnapArea();
+                else                      _areaPI = CrearSnapArea();
+
+                MensajeEstado = $"Iteración #{IterGuardarArea} (Área) agregada satisfactoriamente — {ZonasAgregadas.Count} zona(s).";
             }
             catch (Exception ex)
             {
@@ -1087,7 +1147,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     await repo.AgregarFrenteLoteTipoAsync(ltt);
                 }
 
-                MensajeEstado = $"Iteración #{NumIterFrente} (Frente) guardada — {ZonasAgregadas.Count} zona(s).";
+                // El DF solo usa la iteración #1 de frentes (legacy); la #2 solo guarda en la BD.
+                if (IterGuardarFrente == 1) _frentePI = CrearSnapFrente();
+
+                MensajeEstado = $"Iteración #{IterGuardarFrente} (Frente) agregada satisfactoriamente — {ZonasAgregadas.Count} zona(s).";
             }
             catch (Exception ex)
             {

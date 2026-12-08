@@ -301,7 +301,22 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     return;
                 }
 
-                LotesAgregados.Add(lotes[0]);
+                // Tipo Residencia / Tipo Comercial desde TIPO_USO_OFICINA (solo urbano),
+                // igual al legacy btnConsultarLoteTipo_Click (PostProceso.cs:3683).
+                var lote = lotes[0];
+                if (tipo == "1")
+                {
+                    var uso = await repo.ObtenerTipoUsoOficinaAsync(codProv + codCant + codDist, zonaEfectiva);
+                    if (!string.IsNullOrEmpty(uso?.CodigoTipoConstruccion))
+                    {
+                        lote.CodigoTipoUsoZona      = uso.CodigoTipoUsoZona;
+                        lote.CodigoTipoConstruccion = uso.CodigoTipoConstruccion;
+                        if (uso.CodigoTipoUsoZona == "2") lote.TipoResidencia = uso.CodigoTipoConstruccion;
+                        else                              lote.TipoComercial  = uso.CodigoTipoConstruccion; // 1 comercial / 3 industrial
+                    }
+                }
+
+                LotesAgregados.Add(lote);
 
                 // Al agregar/quitar zonas, las muestras y resultados previos
                 // dejan de ser válidos. Forzamos al usuario a recargar.
@@ -400,11 +415,18 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     // Separar rural/urbano por ÁREA (legacy obtenerMuestrasRuralUrbano):
                     // rural (CodTipoZona="2") → Area>=5000; urbano ("1") → Area<5000.
                     // Area==0 entra en ambos.
+                    // Excepción legacy (PostProceso.cs:4951): zona NO dual (código de 3, ej. "U03")
+                    // valorada como urbana → todas las muestras con TipoZona "1", sin filtro de área.
+                    // No se descartan muestras por valor (el legacy no lo hace).
                     bool loteRural = lote.CodTipoZona != "1";
+                    bool urbanaSimple = !loteRural && (lote.CodZonaHomogenea ?? "").Trim().Length == 3;
                     foreach (var m in muestras)
                     {
-                        if (m.ValorUnitarioTerreno <= 0) continue;
-                        if (m.Area != 0)
+                        if (urbanaSimple)
+                        {
+                            if ((m.TipoZona ?? "").Trim() != "1") continue;
+                        }
+                        else if (m.Area != 0)
                         {
                             if (loteRural && m.Area < 5000) continue;    // urbana en lote rural
                             if (!loteRural && m.Area >= 5000) continue;  // rural en lote urbano
@@ -439,10 +461,20 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         {
             // Igual que el legacy: Calcular relee las características del lote (que el
             // usuario pudo editar en "Lote a Valorar") y recalcula los factores.
+            // Validación previa del legacy (ValidarDatosCalculo, PostProceso.cs:4476):
+            // cada muestra incluida debe tener uso R/C y área, frente y regularidad ≠ 0.
+            string error = ValidarDatosCalculo();
+            if (error != null)
+            {
+                MensajeEstado = "No se puede realizar el cálculo. " + error;
+                MostrarResultados = false;
+                return;
+            }
+
             RecalcularFactoresDesdeLotes();
             RecalcularEstadisticas();
 
-            if (CantMuestrasIncluidas == 0)
+            if (CantMuestrasIncluidas == 0 || Muestras.Where(m => m.Incluir).All(m => m.ValorAjustado <= 0))
             {
                 // Caso típico: el Lote a Valorar tiene Regularidad en 0, lo que anula el
                 // factor total (POWER(0,x)=0 → ValorAjustado=0), igual que el legacy.
@@ -494,8 +526,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 var repo = new RepositorioLotesYPredios(gdb);
 
                 // 1. Guardar muestras con factores agrupadas por su LoteTipo origen.
+                //    Igual al legacy (PostProceso.cs:3862): solo las que entraron al cálculo;
+                //    las marcadas "No Incluir" no se guardan (el reporte AE se arma con estas).
                 var muestrasPorLote = Muestras
-                    .Where(f => !string.IsNullOrEmpty(f.LoteTipoConcatenado))
+                    .Where(f => f.Incluir && !string.IsNullOrEmpty(f.LoteTipoConcatenado))
                     .GroupBy(f => new { f.LoteTipoConcatenado, f.LoteTipoCodTipoZona });
 
                 foreach (var grupo in muestrasPorLote)
@@ -516,12 +550,34 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     lote.Valor                = ValorZonal;
                     lote.Promedio             = PromedioAjustado;
                     lote.DesviacionEstandar   = DesviacionAjustada;
-                    lote.CoeficienteVariacion = CoefVarAjustado / 100;
+                    // En porcentaje (ej. 12.34), como el legacy (tbxCoeficienteVariacion).
+                    lote.CoeficienteVariacion = CoefVarAjustado;
                     lote.LimiteInferior       = LimInferior;
                     lote.LimiteSuperior       = LimSuperior;
                     lote.CantidadMuestras     = CantMuestrasIncluidas;
                     lote.Observaciones        = Observaciones;
+                    lote.CodigoTipoZona       = lote.CodTipoZona;
+
+                    // Tipo de uso de la zona (legacy PostProceso.cs:3829): Comercial C* → 1,
+                    // Industrial I* → 3; si no, Residencia → 2. La clase de suelo ya queda en
+                    // romano vía ClaseSueloNumero (lo que se editó en el grid).
+                    string com = (lote.TipoComercial  ?? "").Trim();
+                    string res = (lote.TipoResidencia ?? "").Trim();
+                    if (com.StartsWith("C", StringComparison.OrdinalIgnoreCase))
+                    { lote.CodigoTipoUsoZona = "1"; lote.CodigoTipoConstruccion = com; }
+                    else if (com.StartsWith("I", StringComparison.OrdinalIgnoreCase))
+                    { lote.CodigoTipoUsoZona = "3"; lote.CodigoTipoConstruccion = com; }
+                    else if (res != "")
+                    { lote.CodigoTipoUsoZona = "2"; lote.CodigoTipoConstruccion = res; }
                 }
+
+                // Igual al legacy: primero TIPO_USO_OFICINA, luego LOTESTIPO_TOTAL. El repo
+                // ignora los rurales (CodigoTipoZona "2"). Se omiten los lotes sin tipo de
+                // uso para no sobrescribir con vacío lo que ya hay en la BD.
+                var conUso = lotesDelTipo.Where(l => !string.IsNullOrEmpty(l.CodigoTipoUsoZona) &&
+                                                     !string.IsNullOrEmpty(l.CodigoTipoConstruccion)).ToList();
+                if (conUso.Count > 0)
+                    await repo.ActualizarTipoUsoOficinaAsync(conUso);
 
                 await repo.ActualizarLotesTipoTotalAsync(lotesDelTipo);
 
@@ -555,10 +611,25 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         // ===============================================================
         //  MOTOR PRIVADO — recalcula estadísticas de muestras incluidas
         // ===============================================================
+        // Réplica de ValidarDatosCalculo del legacy: solo revisa las muestras incluidas.
+        // Devuelve null si todo está bien, o el mensaje de la primera muestra inválida.
+        private string ValidarDatosCalculo()
+        {
+            foreach (var f in Muestras.Where(m => m.Incluir))
+            {
+                string uso = (f.UsoInmueble ?? "").Trim();
+                if (uso != "R" && uso != "C") return $"Uso inmueble inválido para la muestra {f.NuMuestra}.";
+                if (f.AreaLote   == 0) return $"Área inválida para la muestra {f.NuMuestra}.";
+                if (f.FrenteLote == 0) return $"Frente inválido para la muestra {f.NuMuestra}.";
+                if (f.RegLote    == 0) return $"Regularidad inválida para la muestra {f.NuMuestra}.";
+            }
+            return null;
+        }
+
         private void RecalcularEstadisticas()
         {
             double[] vals = Muestras
-                .Where(m => m.Incluir && m.ValorAjustado > 0)
+                .Where(m => m.Incluir)   // como el legacy: todas las incluidas, aunque den 0
                 .Select(m => m.ValorAjustado)
                 .ToArray();
 
@@ -585,7 +656,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         private void ActualizarGridResultado()
         {
             MuestrasResultado.Clear();
-            foreach (var m in Muestras.Where(m => m.Incluir && m.ValorAjustado > 0))
+            foreach (var m in Muestras.Where(m => m.Incluir))
                 MuestrasResultado.Add(m);
         }
 
@@ -703,12 +774,15 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             // legacy (PostProceso.cs:4230 facArea = facUrbanoArea, y total en :4387).
             // fAreaAj (tope 1.2) es solo para mostrar en su columna, NO entra al total.
             float factorTotal = fArea * fFrente * fReg * fPend * fNivel * fVia * fS1 * fS2 * fUbic * fSuelo * fHidro;
-            double valorAj    = Math.Round(m.ValorUnitarioTerreno * factorTotal, 2);
+            // Valor de investigación = valor unitario −20% (ValorUnitario20), igual al legacy
+            // (ObtenerValorInvestigacion, PostProceso.cs:4524), redondeado a 2 como su grid.
+            double valorInv   = Math.Round(m.ValorUnitario20, 2);
+            double valorAj    = Math.Round(valorInv * factorTotal, 2);
 
             return new FilaMuestraValor
             {
                 NuMuestra              = (int)m.NumeroMuestra,
-                ValorInvestigacionLote = m.ValorUnitarioTerreno,
+                ValorInvestigacionLote = valorInv,
                 FactorPorArea          = fArea,
                 FactorPorAreaAjustado  = fAreaAj,
                 FactorFrente           = fFrente,
@@ -846,7 +920,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             FactorHidrologia       = m.FactorHidrologia,
             FactorAjusteTotal      = m.FactorAjusteTotal,
             ValorAjustado          = m.ValorAjustado,
-            Incluir                = m.Incluir == 1,
+            Incluir                = m.Incluir != 1,   // BD: 1 = "No Incluir" (legacy)
             Justificacion          = m.Justificacion ?? ""
         };
 
@@ -870,7 +944,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             FactorUbicacion        = FactorUbicacion,
             FactorClaseSuelo       = FactorClaseSuelo,
             FactorHidrologia       = FactorHidrologia,
-            Incluir                = Incluir ? 1 : 0,
+            Incluir                = Incluir ? 0 : 1,   // BD: 1 = "No Incluir" (legacy ObtenerIncluirDelGridView)
             Justificacion          = Justificacion,
             CodigoTipoZona         = codigoTipoZona
         };

@@ -812,14 +812,26 @@
                           ItemsSource="{Binding Construcciones}"
                           IsReadOnly="False"
                           CellEditEnding="DgvConstrucciones_CellEditEnding">
+                                <DataGrid.Resources>
+                                    <!-- Reexpone el DataContext (MuestraViewModel) a las columnas ComboBox,
+                                         que no heredan DataContext por no estar en el árbol visual. -->
+                                    <conv:BindingProxy x:Key="VmProxy" Data="{Binding}"/>
+                                </DataGrid.Resources>
                                 <DataGrid.Columns>
                                     <!-- Editables: Tipo, Área, Edad, Estado -->
-                                    <DataGridTextColumn Header="Tipo" Width="80" Binding="{Binding TipoConstruccion}"/>
+                                    <!-- Tipo y Estado como listas desplegables, igual al legacy
+                                         (DataGridViewComboBoxColumn, PostProceso.cs:192-194 y 254-257). -->
+                                    <DataGridComboBoxColumn Header="Tipo" Width="80"
+                                        SelectedItemBinding="{Binding TipoConstruccion}"
+                                        ItemsSource="{Binding Data.TipologiasConstruccion, Source={StaticResource VmProxy}}"/>
                                     <DataGridTextColumn Header="Valor Tipología" Width="90" Binding="{Binding ValorTipologia}" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Vida Útil" Width="70" Binding="{Binding VidaUtil}" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Área" Width="60" Binding="{Binding AreaConstruccion}"/>
                                     <DataGridTextColumn Header="Edad" Width="50" Binding="{Binding Edad}"/>
-                                    <DataGridTextColumn Header="Estado" Width="60" Binding="{Binding EstadoConstruccion}"/>
+                                    <DataGridComboBoxColumn Header="Estado" Width="60"
+                                        DisplayMemberPath="Value" SelectedValuePath="Key"
+                                        SelectedValueBinding="{Binding EstadoConstruccion}"
+                                        ItemsSource="{Binding Data.EstadosConstruccion, Source={StaticResource VmProxy}}"/>
                                     <!-- Calculadas (solo lectura, las setea el ViewModel) -->
                                     <DataGridTextColumn Header="Deprec. Edad" Width="80" Binding="{Binding DeprecEdad}" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Deprec. Estado" Width="85" Binding="{Binding DeprecEstado}" IsReadOnly="True"/>
@@ -997,11 +1009,11 @@
                                              FontSize="11" Margin="0,0,0,8"/>
 
                                     <RadioButton Content="Iteración #1" FontSize="11" Margin="0,0,0,2" GroupName="IterArea"
-                                                 IsChecked="{Binding NumIterArea,
+                                                 IsChecked="{Binding IterGuardarArea,
                                                      Converter={StaticResource StringEqualsConverter},
                                                      ConverterParameter='1'}"/>
                                     <RadioButton Content="Iteración #2" FontSize="11" Margin="0,0,0,8" GroupName="IterArea"
-                                                 IsChecked="{Binding NumIterArea,
+                                                 IsChecked="{Binding IterGuardarArea,
                                                      Converter={StaticResource StringEqualsConverter},
                                                      ConverterParameter='2'}"/>
 
@@ -1086,11 +1098,11 @@
                                              FontSize="11" Margin="0,0,0,8"/>
 
                                     <RadioButton Content="Iteración #1" FontSize="11" Margin="0,0,0,2" GroupName="IterFrente"
-                                                 IsChecked="{Binding NumIterFrente,
+                                                 IsChecked="{Binding IterGuardarFrente,
                                                      Converter={StaticResource StringEqualsConverter},
                                                      ConverterParameter='1'}"/>
                                     <RadioButton Content="Iteración #2" FontSize="11" Margin="0,0,0,8" GroupName="IterFrente"
-                                                 IsChecked="{Binding NumIterFrente,
+                                                 IsChecked="{Binding IterGuardarFrente,
                                                      Converter={StaticResource StringEqualsConverter},
                                                      ConverterParameter='2'}"/>
 
@@ -1242,7 +1254,13 @@
                             <DataGridTextColumn Header="Tipo de Vía" Width="80"  Binding="{Binding CodTipovia, UpdateSourceTrigger=LostFocus}"/>
                             <DataGridTextColumn Header="Servicios 1" Width="80"  Binding="{Binding Servicios1, UpdateSourceTrigger=LostFocus}"/>
                             <DataGridTextColumn Header="Servicios 2" Width="80"  Binding="{Binding Servicios2, UpdateSourceTrigger=LostFocus}"/>
-                            <DataGridTextColumn Header="Ubicación"   Width="*"   Binding="{Binding CodTipoUbicacionManzana, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Ubicación"   Width="75"  Binding="{Binding CodTipoUbicacionManzana, UpdateSourceTrigger=LostFocus}"/>
+                            <!-- Columnas restantes del legacy dgvLoteValorar -->
+                            <DataGridTextColumn Header="Clase de Suelo"  Width="85"  Binding="{Binding ClaseSueloNumero, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Hidrología"      Width="75"  Binding="{Binding CodTipoHidrologia, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Tipo Residencia" Width="95"  Binding="{Binding TipoResidencia, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Tipo Comercial"  Width="95"  Binding="{Binding TipoComercial, UpdateSourceTrigger=LostFocus}"/>
+                            <DataGridTextColumn Header="Valor Anterior"  Width="*"   Binding="{Binding ValorAnterior, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
                         </DataGrid.Columns>
                     </DataGrid>
 

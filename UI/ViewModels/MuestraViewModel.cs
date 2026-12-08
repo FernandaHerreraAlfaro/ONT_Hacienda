@@ -82,6 +82,12 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         [ObservableProperty] private Dictionary<string, string> _usoTierra          = new();
         [ObservableProperty] private Dictionary<string, string> _ubicacionLote      = new();
 
+        // Catálogos para los combos del grid de construcciones (Tipo / Estado), igual
+        // que el legacy (PostProceso.cs:192-194 y 254-257): Tipo sale de las tipologías
+        // constructivas y Estado del dominio ESTADOCONSTRUCCION.
+        [ObservableProperty] private List<string> _tipologiasConstruccion = new();
+        [ObservableProperty] private Dictionary<string, string> _estadosConstruccion = new();
+
         // ===============================================================
         //  ESTADO
         // ===============================================================
@@ -164,6 +170,11 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 Naturalezas        = await repo.ObtenerValoresDominioAsync("Naturaleza");
                 UsoTierra          = await repo.ObtenerValoresDominioAsync("USODELATIERRA");
                 UbicacionLote      = await repo.ObtenerValoresDominioAsync("UBICACION_LOTE");
+
+                // Catálogos del grid de construcciones (Tipo / Estado).
+                EstadosConstruccion    = await repo.ObtenerValoresDominioAsync("ESTADOCONSTRUCCION");
+                var repoConstr         = new RepositorioConstrucciones(gdb);
+                TipologiasConstruccion = await repoConstr.ObtenerCodigosTipologiasAsync();
             }
             catch { }
         }
@@ -300,11 +311,20 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 string codDist = string.IsNullOrEmpty(DistritoSeleccionado)  ? null : DistritoSeleccionado.Split('-')[0];
                 string codZona = string.IsNullOrEmpty(ZonaHomogeneaSeleccionada) ? null : ZonaHomogeneaSeleccionada;
 
-                // Consulta estricta, igual al legacy (btnConsultar_Click:1084): exige
-                // provincia + cantón + distrito seleccionados.
+                // Consulta estricta, igual al legacy (btnConsultar_Click:1084-1087):
+                // exige provincia + cantón + distrito Y además la zona homogénea.
+                // En el legacy el combo de zona es databound y siempre trae una
+                // selección (línea 1087 la lee sin chequear null), por lo que el
+                // filtro NUNCA corre sin una zona asignada. Acá, al no auto-seleccionar
+                // la zona, hay que exigirla explícitamente para replicar ese comportamiento.
                 if (codProv == null || codCant == null || codDist == null)
                 {
                     MensajeEstado = "Seleccioná provincia, cantón y distrito para consultar.";
+                    return;
+                }
+                if (codZona == null)
+                {
+                    MensajeEstado = "Seleccioná la zona homogénea para consultar.";
                     return;
                 }
 

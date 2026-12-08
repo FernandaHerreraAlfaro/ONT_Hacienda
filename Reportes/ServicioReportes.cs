@@ -137,6 +137,64 @@ namespace ONT_Hacienda_Pro.Reportes
         public static byte[] GenerarReporteAreaFrenteLT(DatosAreaFrenteLT d)
             => GeneradorDF.Generar(d);
 
+        // DF con la PLANTILLA DEL LEGACY (ReportAreaFrenteLT.rdlc), igual que
+        // ReporteCálculoLoteTipoAreas: cada DataSet recibe una DataTable con UNA FILA
+        // POR FILA DEL GRID (Areas|Frentes, Rangos, Frecuencia — escalares). El
+        // "#¡VALOR!" venía de pasar objetos con campos array; el legacy nunca lo hizo.
+        //   DataSet1 = áreas iter.1, DataSet2 = áreas iter.2, DataSet3 = frentes iter.1
+        public static byte[] GenerarReporteDFLegacy(DatosAreaFrenteLT d)
+        {
+            var report = new LocalReport();
+            report.ReportPath = Path.Combine(RutaReports, "ReportAreaFrenteLT.rdlc");
+
+            // Float/Integer del RDLC: se pasan en cultura invariante (es-CR usa coma).
+            static string N(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            static string I(int v)    => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            bool hayFrente = d.FilasFrente1 != null && d.FilasFrente1.Count > 0;
+            report.SetParameters(new[]
+            {
+                new ReportParameter("AreaFinal",     d.AreaFinal     ?? ""),
+                new ReportParameter("CodZona",       d.CodZona       ?? ""),
+                new ReportParameter("Observaciones", d.Observaciones ?? ""),
+                new ReportParameter("AreaMaxPI",     N(d.AreaMaxPI)),
+                new ReportParameter("AreaMaxSI",     N(d.AreaMaxSI)),
+                new ReportParameter("AreaMinPI",     N(d.AreaMinPI)),
+                new ReportParameter("AreaMinSI",     N(d.AreaMinSI)),
+                new ReportParameter("RangoAreaPI",   N(d.RangoAreaPI)),
+                new ReportParameter("RangoAreaSI",   N(d.RangoAreaSI)),
+                new ReportParameter("CClasesAreaPI", I(d.CClasesAreaPI)),
+                new ReportParameter("CClasesAreaSI", I(d.CClasesAreaSI)),
+                new ReportParameter("IntervaloAPI",  N(d.IntervaloAPI)),
+                new ReportParameter("IntervaloASI",  N(d.IntervaloASI)),
+                // Sin frente calculado el legacy manda "0" en todos los de frente.
+                new ReportParameter("FrenteFinal",       hayFrente ? (d.FrenteFinal ?? "") : "0"),
+                new ReportParameter("RangoFrentePI",     hayFrente ? N(d.RangoFrentePI) : "0"),
+                new ReportParameter("FrenteMaxPI",       hayFrente ? N(d.FrenteMaxPI) : "0"),
+                new ReportParameter("FrenteMinPI",       hayFrente ? N(d.FrenteMinPI) : "0"),
+                new ReportParameter("CClasesFrentePI",   hayFrente ? I(d.CClasesFrentePI) : "0"),
+                new ReportParameter("IntervaloFrentePI", hayFrente ? N(d.IntervaloFrentePI) : "0")
+            });
+
+            report.DataSources.Add(new ReportDataSource("DataSet1", TablaDistribucion("Areas",   d.FilasArea1)));
+            report.DataSources.Add(new ReportDataSource("DataSet2", TablaDistribucion("Areas",   d.FilasArea2)));
+            report.DataSources.Add(new ReportDataSource("DataSet3", TablaDistribucion("Frentes", d.FilasFrente1)));
+            return report.Render("EXCELOPENXML");
+        }
+
+        // Misma estructura que el DataTable "tablaReporte" del legacy
+        // (btnCargarRangos_Click): {valor} Double, Rangos Double, Frecuencia Int32.
+        private static System.Data.DataTable TablaDistribucion(string colValor, List<DistribucionItem> filas)
+        {
+            var dt = new System.Data.DataTable();
+            dt.Columns.Add(colValor,     typeof(double));
+            dt.Columns.Add("Rangos",     typeof(double));
+            dt.Columns.Add("Frecuencia", typeof(int));
+            foreach (var f in filas ?? new List<DistribucionItem>())
+                dt.Rows.Add(f.Valor, f.Rango, f.Frecuencia);
+            return dt;
+        }
+
         // Dos hojas (rural + urbana), réplica de DF-...R03U03.xlsx.
         public static byte[] GenerarReporteAreaFrenteLT(DatosAreaFrenteLT rural, DatosAreaFrenteLT urbano)
             => GeneradorDF.Generar(rural, urbano);

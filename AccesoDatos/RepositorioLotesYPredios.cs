@@ -207,6 +207,59 @@ namespace ONT_Hacienda_Pro.AccesoDatos
             return datos;
         }
 
+        // ---------------------------------------------------------------
+        //  ObtenerParesPrediosAsync
+        //  Devuelve (Área, Frente) POR PREDIO, en una sola lectura, para no
+        //  perder la relación entre ambos valores. Lo usa "Generar Frentes":
+        //  el frente del lote tipo debe salir de los MISMOS predios cuya área
+        //  quedó en la clase modal. (El legacy leía áreas y frentes en dos
+        //  consultas separadas, cada una descartando sus ceros, y luego los
+        //  emparejaba por posición de fila → frentes de otros predios.)
+        //  Valores en 0 se conservan (el llamador decide qué descartar).
+        //  geomZona != null → variante espacial (fallback cuando el campo
+        //  CODIGO_ZONA_HOMEGENEA no está poblado); mismo filtro de área/ID_ONT.
+        // ---------------------------------------------------------------
+        public async Task<List<(double Area, double Frente)>> ObtenerParesPrediosAsync(
+            string codigoZona, string tipoZona, int tipoUrbano, Geometry geomZona = null)
+        {
+            var datos = new List<(double Area, double Frente)>();
+
+            await QueuedTask.Run(() =>
+            {
+                string where = geomZona == null
+                    ? ConstruirWherePredios(codigoZona, tipoZona, tipoUrbano)
+                    : FiltroAreaPredios(codigoZona, tipoZona, tipoUrbano);
+
+                foreach (var nombreCapa in _nombresPredios)
+                {
+                    var capa = AppDbContext.BuscarCapaEnMapa(nombreCapa);
+                    if (capa == null) continue;
+
+                    QueryFilter filtro = geomZona == null
+                        ? new QueryFilter { WhereClause = where }
+                        : new SpatialQueryFilter
+                        {
+                            FilterGeometry      = geomZona,
+                            SpatialRelationship = SpatialRelationship.Intersects,
+                            WhereClause         = where
+                        };
+                    filtro.SubFields = "Area_Terreno,Frente";
+
+                    using var cursor = capa.Search(filtro);
+                    while (cursor.MoveNext())
+                    {
+                        using var row = cursor.Current;
+                        double a = Math.Round(ObtenerDoubleSeguro(row, "Area_Terreno"), 2);
+                        double f = Math.Round(ObtenerDoubleSeguro(row, "Frente"), 2);
+                        if (a != 0 || f != 0)
+                            datos.Add((a, f));
+                    }
+                }
+            });
+
+            return datos;
+        }
+
         // ===============================================================
         //  LOTES TIPO TOTAL
         // ===============================================================
