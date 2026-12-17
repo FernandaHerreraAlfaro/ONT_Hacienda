@@ -39,22 +39,8 @@ namespace ONT_Hacienda_Pro.UI.DockPanes
             }
         }
 
-        // ---------------------------------------------------------------
-        //  Recalcula la fila de construcción al terminar de editar una celda
-        //  (Tipo/Área/Edad/Estado) — dispara los lookups + math del ViewModel,
-        //  réplica de los cálculos en vivo del grid del legacy.
-        // ---------------------------------------------------------------
-        private void DgvConstrucciones_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
-        {
-            if (e.EditAction != DataGridEditAction.Commit) return;
-            if (DataContext is not DockPaneHaciendaViewModel root) return;
-            if (e.Row?.Item is not Construccion c) return;
-
-            // El binding de la celda aún no se comitió al disparar CellEditEnding;
-            // se difiere el recálculo para que corra después del commit.
-            Dispatcher.BeginInvoke(
-                new Action(async () => await root.Muestra.RecalcularConstruccionAsync(c)),
-                System.Windows.Threading.DispatcherPriority.Background);
-        }
+        // El recálculo del grid de construcciones ya no vive aquí: lo dispara el
+        // ViewModel al cambiar Tipo/Estado/Edad/Área (MuestraViewModel.
+        // OnConstruccionPropertyChanged), en el momento, como el legacy.
     }
 }

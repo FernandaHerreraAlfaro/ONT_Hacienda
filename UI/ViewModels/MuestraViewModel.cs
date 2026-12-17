@@ -100,6 +100,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         public MuestraViewModel()
         {
             ActiveMapViewChangedEvent.Subscribe(OnActiveMapViewChanged);
+            Construcciones.CollectionChanged += OnConstruccionesCollectionChanged;
             if (MapView.Active != null)
                 DispararCargaInicial();
         }
@@ -862,8 +863,61 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         }
 
         // ===============================================================
-        //  CÁLCULOS EN VIVO del grid de construcciones — se dispara al editar
-        //  Tipo/Estado/Edad/Área (vía CellEditEnding en el code-behind). Réplica de
+        //  Disparo del recálculo: igual al legacy (comboGridView_SelectedIndexChanged),
+        //  la fila se recalcula EN EL MOMENTO en que cambia un campo de entrada
+        //  (Tipo/Estado/Edad/Área) — no al salir de la celda. Los combos del grid
+        //  usan UpdateSourceTrigger=PropertyChanged, así que elegir un Tipo ya
+        //  llena Valor Tipología y Vida Útil. Solo se escuchan las filas que están
+        //  en la colección: las que se cargan de la GDB llegan con sus valores ya
+        //  armados (se suscriben al agregarse), así que cargar no recalcula nada.
+        // ===============================================================
+        private readonly HashSet<Construccion> _construccionesEscuchadas = new();
+
+        private static readonly HashSet<string> CamposEntradaConstruccion = new()
+        {
+            nameof(Construccion.TipoConstruccion),
+            nameof(Construccion.EstadoConstruccion),
+            nameof(Construccion.Edad),
+            nameof(Construccion.AreaConstruccion)
+        };
+
+        private void OnConstruccionesCollectionChanged(object sender,
+            System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            // Clear() llega como Reset sin OldItems → se desuscriben todas las conocidas.
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+            {
+                foreach (var c in _construccionesEscuchadas)
+                    c.PropertyChanged -= OnConstruccionPropertyChanged;
+                _construccionesEscuchadas.Clear();
+            }
+
+            if (e.OldItems != null)
+                foreach (Construccion c in e.OldItems)
+                    if (_construccionesEscuchadas.Remove(c))
+                        c.PropertyChanged -= OnConstruccionPropertyChanged;
+
+            if (e.NewItems != null)
+                foreach (Construccion c in e.NewItems)
+                    if (_construccionesEscuchadas.Add(c))
+                        c.PropertyChanged += OnConstruccionPropertyChanged;
+
+            // Al borrar una fila cambia la suma → recalcular el terreno (legacy suma todas las filas).
+            if (e.OldItems != null && MuestraActual != null)
+                RecalcularValorTotalTerreno();
+        }
+
+        private async void OnConstruccionPropertyChanged(object sender,
+            System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            // Solo campos de entrada: las columnas calculadas las setea el propio
+            // recálculo y no deben volver a dispararlo.
+            if (sender is Construccion c && CamposEntradaConstruccion.Contains(e.PropertyName))
+                await RecalcularConstruccionAsync(c);
+        }
+
+        // ===============================================================
+        //  CÁLCULOS EN VIVO del grid de construcciones. Réplica de
         //  comboGridView_SelectedIndexChanged + EditingControlShowing del legacy.
         // ===============================================================
         public async Task RecalcularConstruccionAsync(Construccion c)
@@ -904,7 +958,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             }
             catch (Exception ex)
             {
-                MensajeEstado = $"Error recalculando la construcción: {ex.Message}";
+                MostrarErrorConstruccion($"Error recalculando la construcción: {ex.Message}");
             }
         }
 
@@ -1065,6 +1119,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             {
                 var c = new Construccion
                 {
+        //  Tipo → Valor Tipología + Vida Útil (TipologiasConstructivas);
+        //  Área, Edad y Estado son manuales; el resto son cálculos.
                     CodigoZona     = codigoZona,
                     NumeroMuestra  = numeroMuestra,
                     ValorTipologia = fila.ValorTipologia,
@@ -1083,6 +1139,11 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     c.ValorConstruccion  = -1;
                 }
                 else
+                    else
+                    {
+                        MostrarErrorConstruccion(
+                            $"No se encontró la tipología \"{c.TipoConstruccion}\" en la tabla TipologiasConstructivas.");
+                    }
                 {
                     if (string.IsNullOrWhiteSpace(fila.TipoConstruccion)) continue;  // salta filas vacías
                     c.TipoConstruccion   = fila.TipoConstruccion;
@@ -1108,6 +1169,15 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         // ===============================================================
         public string RutaImagen1 => ConstruirRutaFoto(1);
         public string RutaImagen2 => ConstruirRutaFoto(2);
+        // Error visible (antes solo quedaba en la barra de estado y pasaba desapercibido).
+        // Igual al legacy, que mostraba un MessageBox de "Excepción controlada".
+        private void MostrarErrorConstruccion(string mensaje)
+        {
+            MensajeEstado = mensaje;
+            ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(mensaje, "Construcciones",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+
         public string RutaImagen3 => ConstruirRutaFoto(3);
 
         private string ConstruirRutaFoto(int n)

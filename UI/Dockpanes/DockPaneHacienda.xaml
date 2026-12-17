@@ -810,8 +810,7 @@
                         <GroupBox Grid.Row="3" Header="Edición de Construcciones" Height="150" Margin="4,0,4,4">
                             <DataGrid x:Name="DgvConstrucciones" AutoGenerateColumns="False" CanUserAddRows="True"
                           ItemsSource="{Binding Construcciones}"
-                          IsReadOnly="False"
-                          CellEditEnding="DgvConstrucciones_CellEditEnding">
+                          IsReadOnly="False">
                                 <DataGrid.Resources>
                                     <!-- Reexpone el DataContext (MuestraViewModel) a las columnas ComboBox,
                                          que no heredan DataContext por no estar en el árbol visual. -->
@@ -822,7 +821,7 @@
                                     <!-- Tipo y Estado como listas desplegables, igual al legacy
                                          (DataGridViewComboBoxColumn, PostProceso.cs:192-194 y 254-257). -->
                                     <DataGridComboBoxColumn Header="Tipo" Width="80"
-                                        SelectedItemBinding="{Binding TipoConstruccion}"
+                                        SelectedItemBinding="{Binding TipoConstruccion, UpdateSourceTrigger=PropertyChanged}"
                                         ItemsSource="{Binding Data.TipologiasConstruccion, Source={StaticResource VmProxy}}"/>
                                     <DataGridTextColumn Header="Valor Tipología" Width="90" Binding="{Binding ValorTipologia}" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Vida Útil" Width="70" Binding="{Binding VidaUtil}" IsReadOnly="True"/>
@@ -830,7 +829,7 @@
                                     <DataGridTextColumn Header="Edad" Width="50" Binding="{Binding Edad}"/>
                                     <DataGridComboBoxColumn Header="Estado" Width="60"
                                         DisplayMemberPath="Value" SelectedValuePath="Key"
-                                        SelectedValueBinding="{Binding EstadoConstruccion}"
+                                        SelectedValueBinding="{Binding EstadoConstruccion, UpdateSourceTrigger=PropertyChanged}"
                                         ItemsSource="{Binding Data.EstadosConstruccion, Source={StaticResource VmProxy}}"/>
                                     <!-- Calculadas (solo lectura, las setea el ViewModel) -->
                                     <DataGridTextColumn Header="Deprec. Edad" Width="80" Binding="{Binding DeprecEdad}" IsReadOnly="True"/>
