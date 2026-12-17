@@ -248,6 +248,36 @@ namespace ONT_Hacienda_Pro.Reportes
         }
 
         // =====================================================================
+        //  7. Reporte individual de muestra (Report15.rdlc + subreporte Report4) → PDF
+        //     Equivalente al form Reporte.cs del legacy (formulario F01 ONT),
+        //     usado por "Reporte Muestras Individuales" (btnGenerarReportesTotales).
+        //
+        //  DataSet1            → la muestra (una fila)
+        //  DataSetSubreporte   → sus construcciones (Report4)
+        //  parametroImagen1..3 → rutas de las 3 fotos (imágenes externas "file:")
+        // =====================================================================
+        public static byte[] GenerarReporteMuestraPdf(
+            Muestra muestra, string[] rutasImagenes, List<Construccion> construcciones)
+        {
+            var lConst = construcciones ?? new List<Construccion>();
+
+            var report = new LocalReport();
+            report.ReportPath = Path.Combine(RutaReports, "Report15.rdlc");
+            report.EnableExternalImages = true;
+            report.SetParameters(new[]
+            {
+                new ReportParameter("parametroImagen1", rutasImagenes?.ElementAtOrDefault(0) ?? ""),
+                new ReportParameter("parametroImagen2", rutasImagenes?.ElementAtOrDefault(1) ?? ""),
+                new ReportParameter("parametroImagen3", rutasImagenes?.ElementAtOrDefault(2) ?? "")
+            });
+            report.DataSources.Add(new ReportDataSource("DataSet1", new List<Muestra> { muestra }));
+            report.SubreportProcessing += (sender, e) =>
+                e.DataSources.Add(new ReportDataSource("DataSetSubreporte", lConst));
+
+            return report.Render("PDF");
+        }
+
+        // =====================================================================
         //  UTILIDADES
         // =====================================================================
 

@@ -299,6 +299,7 @@
                                     <Button Content="▶" Width="28" Command="{Binding SiguienteCommand}" Margin="0,0,2,0"/>
                                     <Button Content="▶▶" Width="28" Command="{Binding UltimoCommand}" Margin="0,0,8,0"/>
                                     <Button Content="💾" Width="28" Margin="0,0,8,0" ToolTip="Guardar" Command="{Binding GuardarCommand}"/>
+                                    <Button Content="Generar Reporte" Padding="6,0" Margin="0,0,8,0" ToolTip="Reporte de la muestra actual (PDF)" Command="{Binding GenerarReporteMuestraCommand}"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2" Orientation="Horizontal">
@@ -487,25 +488,25 @@
 
                                                         <!-- Fila 1 de servicios -->
                                                         <CheckBox Content="Acera" Margin="2"
-                                                          IsChecked="{Binding Acera, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"
+                                                          IsChecked="{Binding DataContext.AceraMarcada, RelativeSource={RelativeSource AncestorType=TabItem}}"
                                                           IsEnabled="{Binding DataContext.ServiciosUrbanosHabilitados, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                                                         <CheckBox Grid.Column="1" Content="Cordón y Caño" Margin="2"
-                                                          IsChecked="{Binding CordonCano, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"
+                                                          IsChecked="{Binding DataContext.CordonCanoMarcado, RelativeSource={RelativeSource AncestorType=TabItem}}"
                                                           IsEnabled="{Binding DataContext.ServiciosUrbanosHabilitados, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                                                         <CheckBox Grid.Column="2" Content="Electricidad" Margin="2"
-                                                          IsChecked="{Binding Electricidad, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                          IsChecked="{Binding DataContext.ElectricidadMarcada, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                                                         <TextBlock Grid.Column="3" Text="Servicios 1:" VerticalAlignment="Center" Margin="4,0,4,0"/>
-                                                        <TextBox Grid.Column="4" Text="{Binding Servicios1, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                        <TextBox Grid.Column="4" Text="{Binding DataContext.Servicios1Texto, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}" Margin="2"/>
 
                                                         <!-- Fila 2 de servicios -->
                                                         <CheckBox Grid.Row="1" Content="Alumbrado" Margin="2"
-                                                          IsChecked="{Binding Alumbrado, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                          IsChecked="{Binding DataContext.AlumbradoMarcado, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                                                         <CheckBox Grid.Row="1" Grid.Column="1" Content="Teléfono" Margin="2"
-                                                          IsChecked="{Binding TelefonoFinca, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                          IsChecked="{Binding DataContext.TelefonoMarcado, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                                                         <CheckBox Grid.Row="1" Grid.Column="2" Content="Cañería" Margin="2"
-                                                          IsChecked="{Binding Caneria, Converter={StaticResource IntToBoolConverter}, FallbackValue=False}"/>
+                                                          IsChecked="{Binding DataContext.CaneriaMarcada, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                                                         <TextBlock Grid.Row="1" Grid.Column="3" Text="Servicios 2:" VerticalAlignment="Center" Margin="4,0,4,0"/>
-                                                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Servicios2, UpdateSourceTrigger=PropertyChanged}" Margin="2"/>
+                                                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding DataContext.Servicios2Texto, RelativeSource={RelativeSource AncestorType=TabItem}, UpdateSourceTrigger=LostFocus}" Margin="2"/>
                                                     </Grid>
                                                 </Border>
 

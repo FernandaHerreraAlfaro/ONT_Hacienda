@@ -6,6 +6,7 @@ using ArcGIS.Desktop.Mapping.Events;
 using ONT_Hacienda_Pro.AccesoDatos;
 using ONT_Hacienda_Pro.Core;
 using ONT_Hacienda_Pro.Objetos;
+using ONT_Hacienda_Pro.Reportes;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -99,8 +100,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         // ===============================================================
         public MuestraViewModel()
         {
-            ActiveMapViewChangedEvent.Subscribe(OnActiveMapViewChanged);
             Construcciones.CollectionChanged += OnConstruccionesCollectionChanged;
+            ActiveMapViewChangedEvent.Subscribe(OnActiveMapViewChanged);
             if (MapView.Active != null)
                 DispararCargaInicial();
         }
@@ -543,6 +544,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 TextoNavegacion = $"{value + 1} de {ListaMuestras.Count}";
                 ActualizarHabilitacionServicios();
                 AplicarBloqueoPorCondicion();
+                // legacy CargarDatosMuestra: al final recalcula Servicios 1/2 desde los checks.
+                CalcularServicios1();
+                CalcularServicios2();
+                NotificarServicios();
                 OnPropertyChanged(nameof(TipoZonaSeleccionado));
                 OnPropertyChanged(nameof(CondicionMuestraSeleccionada));
                 RefrescarOferta();
@@ -559,6 +564,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 TextoNavegacion = "0 de 0";
                 Construcciones.Clear();
                 ServiciosUrbanosHabilitados = true;
+                NotificarServicios();
                 OnPropertyChanged(nameof(TipoZonaSeleccionado));
             }
         }
@@ -640,6 +646,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 Construcciones.Clear();
                 ActualizarHabilitacionServicios();
                 AplicarBloqueoPorCondicion();
+                NotificarServicios();
                 OnPropertyChanged(nameof(TipoZonaSeleccionado));
                 OnPropertyChanged(nameof(CondicionMuestraSeleccionada));
                 RefrescarOferta();
@@ -671,6 +678,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 ActualizarHabilitacionServicios();
                 if (value == "1")      MuestraActual.Servicios1 = 1;   // urbano
                 else if (value == "2") MuestraActual.Servicios1 = -1;  // rural
+                NotificarServicios();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(MuestraActual));   // refresca los TextBox (Servicios1)
             }
@@ -696,6 +704,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 if (MuestraActual == null || MuestraActual.CondicionMuestra == value) return;
                 MuestraActual.CondicionMuestra = value;
                 AplicarBloqueoPorCondicion();
+                NotificarServicios();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(MuestraActual));   // refresca Servicios1/2 si se limpiaron
             }
@@ -781,6 +790,197 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
 
         [RelayCommand]
         private void Ultimo() => IndiceActual = ListaMuestras.Count > 0 ? ListaMuestras.Count - 1 : -1;
+
+        // ===============================================================
+        //  SERVICIOS 1 / 2 — calculados desde los checks, igual al legacy
+        //  CargarServicios1/CargarServicios2 (PostProceso.cs:711-800): cada check
+        //  recalcula su casilla. Ruteado por el VM porque Muestra no es INPC.
+        // ===============================================================
+        public bool AceraMarcada
+        {
+            get => MuestraActual?.Acera == 1;
+            set { if (MuestraActual == null) return; MuestraActual.Acera = value ? 1 : 0; CalcularServicios1(); NotificarServicios(); }
+        }
+        public bool CordonCanoMarcado
+        {
+            get => MuestraActual?.CordonCano == 1;
+            set { if (MuestraActual == null) return; MuestraActual.CordonCano = value ? 1 : 0; CalcularServicios1(); NotificarServicios(); }
+        }
+        public bool ElectricidadMarcada
+        {
+            get => MuestraActual?.Electricidad == 1;
+            set { if (MuestraActual == null) return; MuestraActual.Electricidad = value ? 1 : 0; CalcularServicios2(); NotificarServicios(); }
+        }
+        public bool AlumbradoMarcado
+        {
+            get => MuestraActual?.Alumbrado == 1;
+            set { if (MuestraActual == null) return; MuestraActual.Alumbrado = value ? 1 : 0; CalcularServicios2(); NotificarServicios(); }
+        }
+        public bool TelefonoMarcado
+        {
+            get => MuestraActual?.TelefonoFinca == 1;
+            set { if (MuestraActual == null) return; MuestraActual.TelefonoFinca = value ? 1 : 0; CalcularServicios2(); NotificarServicios(); }
+        }
+        public bool CaneriaMarcada
+        {
+            get => MuestraActual?.Caneria == 1;
+            set { if (MuestraActual == null) return; MuestraActual.Caneria = value ? 1 : 0; CalcularServicios2(); NotificarServicios(); }
+        }
+
+        // Casillas de texto (editables a mano, como en el legacy). Vacío si no aplica (rural -1 / 0).
+        public string Servicios1Texto
+        {
+            get => MuestraActual == null || MuestraActual.Servicios1 <= 0 ? "" : MuestraActual.Servicios1.ToString();
+            set { if (MuestraActual == null) return; MuestraActual.Servicios1 = long.TryParse(value?.Trim(), out long v) ? v : 0; }
+        }
+        public string Servicios2Texto
+        {
+            get => MuestraActual == null || MuestraActual.Servicios2 <= 0 ? "" : MuestraActual.Servicios2.ToString();
+            set { if (MuestraActual == null) return; MuestraActual.Servicios2 = int.TryParse(value?.Trim(), out int v) ? v : 0; }
+        }
+
+        // Acera + Cordón: 4 ambos, 3 solo acera, 2 solo cordón, 1 ninguno.
+        private void CalcularServicios1()
+        {
+            if (MuestraActual == null) return;
+            bool a = MuestraActual.Acera == 1, c = MuestraActual.CordonCano == 1;
+            MuestraActual.Servicios1 = a && c ? 4 : a ? 3 : c ? 2 : 1;
+        }
+
+        // Alumbrado / Teléfono / Electricidad / Cañería → 1..16, misma tabla del legacy.
+        private void CalcularServicios2()
+        {
+            if (MuestraActual == null) return;
+            bool al = MuestraActual.Alumbrado == 1, te = MuestraActual.TelefonoFinca == 1,
+                 el = MuestraActual.Electricidad == 1, ca = MuestraActual.Caneria == 1;
+            MuestraActual.Servicios2 = (al, te, el, ca) switch
+            {
+                (false, false, false, false) => 1,
+                (true,  false, false, false) => 2,
+                (false, true,  false, false) => 3,
+                (false, false, true,  false) => 4,
+                (false, false, false, true ) => 5,
+                (true,  true,  false, false) => 6,
+                (true,  false, true,  false) => 7,
+                (true,  false, false, true ) => 8,
+                (false, true,  true,  false) => 9,
+                (false, true,  false, true ) => 10,
+                (false, false, true,  true ) => 11,
+                (true,  true,  true,  false) => 12,
+                (true,  true,  false, true ) => 13,
+                (true,  false, true,  true ) => 14,
+                (false, true,  true,  true ) => 15,
+                _                            => 16,
+            };
+        }
+
+        private void NotificarServicios()
+        {
+            OnPropertyChanged(nameof(AceraMarcada));
+            OnPropertyChanged(nameof(CordonCanoMarcado));
+            OnPropertyChanged(nameof(ElectricidadMarcada));
+            OnPropertyChanged(nameof(AlumbradoMarcado));
+            OnPropertyChanged(nameof(TelefonoMarcado));
+            OnPropertyChanged(nameof(CaneriaMarcada));
+            OnPropertyChanged(nameof(Servicios1Texto));
+            OnPropertyChanged(nameof(Servicios2Texto));
+        }
+
+        // ===============================================================
+        //  GENERAR REPORTE de la muestra actual — legacy btnGenerarReporte_Click
+        //  (PostProceso.cs:1402) + form Reporte: Report15 con los valores en pantalla
+        //  (sin necesidad de guardar), las 3 fotos y las construcciones de la BD.
+        //  El legacy lo abría en un visor; acá se genera el PDF y se abre.
+        // ===============================================================
+        [RelayCommand]
+        private async Task GenerarReporteMuestraAsync()
+        {
+            var m = MuestraActual;
+            if (m == null) { MensajeEstado = "No hay muestra seleccionada."; return; }
+
+            EstaOcupado = true;
+            MensajeEstado = "Generando reporte...";
+            try
+            {
+                // Mismos campos que copia el legacy. Provincia/Cantón/Distrito y Tipo de Vía
+                // van con su NOMBRE (el legacy tomaba el .Text de los combos).
+                var r = new Muestra
+                {
+                    CodigoProvincia      = NombreProvinciaActual,
+                    CodigoCanton         = NombreCantonActual,
+                    CodigoDistrito       = NombreDistritoActual,
+                    Anno                 = m.Anno,
+                    NumeroMuestra        = m.NumeroMuestra,
+                    Fecha                = m.Fecha,
+                    TipoZona             = m.TipoZona,
+                    UsoInmueble          = m.UsoInmueble,
+                    TipoVia              = m.TipoVia != null && TiposVia != null && TiposVia.TryGetValue(m.TipoVia, out var via) ? via : m.TipoVia,
+                    Pendiente            = m.Pendiente,
+                    Nivel                = m.Nivel,
+                    TipoMuestra          = m.TipoMuestra,
+                    Acera                = m.Acera == 1 ? 1 : 0,
+                    CordonCano           = m.CordonCano == 1 ? 1 : 0,
+                    Alumbrado            = m.Alumbrado == 1 ? 1 : 0,
+                    TelefonoFinca        = m.TelefonoFinca == 1 ? 1 : 0,
+                    Electricidad         = m.Electricidad == 1 ? 1 : 0,
+                    Caneria              = m.Caneria == 1 ? 1 : 0,
+                    Servicios1           = m.Servicios1 < 0 ? 0 : m.Servicios1,
+                    Servicios2           = m.Servicios2 < 0 ? 0 : m.Servicios2,
+                    Direccion            = m.Direccion,
+                    Propietario          = m.Propietario,
+                    NumeroFinca          = m.NumeroFinca,
+                    NumeroPlano          = m.NumeroPlano,
+                    NombreBarrio         = m.NombreBarrio,
+                    Telefono             = m.Telefono,
+                    PaginaWeb            = m.PaginaWeb,
+                    Area                 = m.Area,
+                    Frente               = m.Frente,
+                    ValorPedido          = m.ValorPedido,
+                    ValorPedidoDolares   = m.ValorPedidoDolares,
+                    TipoCambio           = m.TipoCambio,
+                    Negociacion          = m.Negociacion,
+                    ValorNegociado       = m.ValorNegociado,
+                    ValorTotalTerreno    = m.ValorTotalTerreno,
+                    ValorUnitarioTerreno = m.ValorUnitarioTerreno,
+                    Imagen1              = m.Imagen1,
+                    Observaciones        = m.Observaciones,
+                    Hidrologia           = m.Hidrologia,
+                    Regularidad          = m.Regularidad,
+                    Responsable          = m.Responsable,
+                };
+                // Form Reporte del legacy: la zona se muestra como "prov+cant-dist-zona".
+                r.CodZonah = $"{r.CodigoProvincia}{r.CodigoCanton}-{r.CodigoDistrito}-{m.CodZonah}";
+
+                // Fotos: Imagen1 sin los 2 últimos caracteres + "_N.jpg" (legacy); si Imagen1
+                // está vacío (el legacy se caía) se arma {prov}{cant}{dist}M{n}.
+                string img = m.Imagen1 ?? "";
+                string nombreImagen = img.Length > 2
+                    ? img.Substring(0, img.Length - 2)
+                    : $"{m.CodigoProvincia}{m.CodigoCanton}{m.CodigoDistrito}M{m.NumeroMuestra}";
+                string carpetaFotos = (SesionApp.CarpetaFotos ?? "").Trim();
+                var rutas = new[] { 1, 2, 3 }.Select(n => $"{carpetaFotos}\\{nombreImagen}_{n}.jpg").ToArray();
+
+                // Construcciones guardadas de la muestra (zona de la muestra).
+                string codZona = $"{m.CodigoProvincia}{m.CodigoCanton}-{m.CodigoDistrito}-{m.CodZonah}";
+                var gdb   = await AppDbContext.ObtenerConexionAsync();
+                var repoC = new RepositorioConstrucciones(gdb);
+                var construcciones = await repoC.ObtenerConstruccionesAsync(codZona, (int)m.NumeroMuestra);
+
+                byte[] bytes = await Task.Run(() => ServicioReportes.GenerarReporteMuestraPdf(r, rutas, construcciones));
+                string ruta = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                    $"Muestra_{m.CodigoProvincia}{m.CodigoCanton}{m.CodigoDistrito}M{m.NumeroMuestra}_{DateTime.Now:ddMMyyyy_HHmmss}.pdf");
+                System.IO.File.WriteAllBytes(ruta, bytes);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = ruta, UseShellExecute = true });
+                MensajeEstado = "Reporte generado.";
+            }
+            catch (Exception ex)
+            {
+                string msg = ex.Message;
+                if (ex.InnerException != null) msg += $" | {ex.InnerException.Message}";
+                MensajeEstado = $"Surgió un problema al generar el reporte: {msg}";
+            }
+            finally { EstaOcupado = false; }
+        }
 
         // Extrae el nombre de un valor de combo con formato "CODIGO-NOMBRE"
         private static string ExtraerNombre(string valorCombo)
@@ -919,6 +1119,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         // ===============================================================
         //  CÁLCULOS EN VIVO del grid de construcciones. Réplica de
         //  comboGridView_SelectedIndexChanged + EditingControlShowing del legacy.
+        //  Tipo → Valor Tipología + Vida Útil (TipologiasConstructivas);
+        //  Área, Edad y Estado son manuales; el resto son cálculos.
         // ===============================================================
         public async Task RecalcularConstruccionAsync(Construccion c)
         {
@@ -936,6 +1138,11 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     {
                         c.ValorTipologia = tc.Valor;
                         c.VidaUtil       = tc.EdadUtil.ToString();
+                    }
+                    else
+                    {
+                        MostrarErrorConstruccion(
+                            $"No se encontró la tipología \"{c.TipoConstruccion}\" en la tabla TipologiasConstructivas.");
                     }
                 }
 
@@ -960,6 +1167,15 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             {
                 MostrarErrorConstruccion($"Error recalculando la construcción: {ex.Message}");
             }
+        }
+
+        // Error visible (antes solo quedaba en la barra de estado y pasaba desapercibido).
+        // Igual al legacy, que mostraba un MessageBox de "Excepción controlada".
+        private void MostrarErrorConstruccion(string mensaje)
+        {
+            MensajeEstado = mensaje;
+            ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(mensaje, "Construcciones",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
 
         // round(1 − ((edad/vida + edad²/vida²) / 2), 4) — igual al legacy CalcularDepreciacionEdad (1729)
@@ -1119,8 +1335,6 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             {
                 var c = new Construccion
                 {
-        //  Tipo → Valor Tipología + Vida Útil (TipologiasConstructivas);
-        //  Área, Edad y Estado son manuales; el resto son cálculos.
                     CodigoZona     = codigoZona,
                     NumeroMuestra  = numeroMuestra,
                     ValorTipologia = fila.ValorTipologia,
@@ -1139,11 +1353,6 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     c.ValorConstruccion  = -1;
                 }
                 else
-                    else
-                    {
-                        MostrarErrorConstruccion(
-                            $"No se encontró la tipología \"{c.TipoConstruccion}\" en la tabla TipologiasConstructivas.");
-                    }
                 {
                     if (string.IsNullOrWhiteSpace(fila.TipoConstruccion)) continue;  // salta filas vacías
                     c.TipoConstruccion   = fila.TipoConstruccion;
@@ -1169,15 +1378,6 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         // ===============================================================
         public string RutaImagen1 => ConstruirRutaFoto(1);
         public string RutaImagen2 => ConstruirRutaFoto(2);
-        // Error visible (antes solo quedaba en la barra de estado y pasaba desapercibido).
-        // Igual al legacy, que mostraba un MessageBox de "Excepción controlada".
-        private void MostrarErrorConstruccion(string mensaje)
-        {
-            MensajeEstado = mensaje;
-            ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(mensaje, "Construcciones",
-                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-        }
-
         public string RutaImagen3 => ConstruirRutaFoto(3);
 
         private string ConstruirRutaFoto(int n)
