@@ -6,6 +6,8 @@ using ONT_Hacienda_Pro.Core;
 using ONT_Hacienda_Pro.Objetos;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ONT_Hacienda_Pro.AccesoDatos
@@ -299,13 +301,13 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                             valoresAActualizar["EditadoPor"] = $"{SesionApp.RolActual}/{SesionApp.UsuarioActual}";
 
                             // 5. ¡LA MAGIA! Le pasamos el diccionario completo a la operación de edición
-                            op.Modify(row, valoresAActualizar);
+                            op.Modify(row, PrepararValores(fc, valoresAActualizar));
                         }
                     }
                 }
 
                 // 6. Ejecutamos la operación. Retorna true si todo se guardó correctamente en SQL Server.
-                return op.Execute();
+                return EjecutarOperacion(op, "Actualizar Poscampo");
             });
         }
 
@@ -400,6 +402,76 @@ namespace ONT_Hacienda_Pro.AccesoDatos
             if (valor.Equals(valorInvalido)) return null;
             return valor;
         }
+
+        // --- DIAGNÓSTICO DE GUARDADO ---
+        // Motivo del último fallo de edición (op.ErrorMessage o "0 filas"), para que la
+        // UI muestre la causa real en vez de un genérico "No se pudo guardar".
+        public string UltimoError { get; private set; }
+
+        private bool EjecutarOperacion(EditOperation op, string contexto)
+        {
+            if (op.IsEmpty)
+            {
+                // Execute() de una operación vacía devuelve false sin mensaje: pasa cuando
+                // el WHERE no encontró la fila (prov/cant/dist/zona/# no coinciden).
+                UltimoError = $"{contexto}: no se encontró la fila de la muestra en la capa.";
+                return false;
+            }
+            bool ok = op.Execute();
+            if (!ok)
+                UltimoError = $"{contexto}: {op.ErrorMessage}";
+            return ok;
+        }
+
+        // Deja en el diccionario solo los campos que existen y son editables en la tabla
+        // destino (las 3 capas de muestras no tienen exactamente el mismo esquema) y
+        // convierte strings a tipo del campo: "" → null en campos no-texto (p.ej. FECHA
+        // Date leída como "" cuando venía nula) y texto → fecha/número cuando corresponde.
+        // Un solo campo inexistente o mal tipado hace fallar TODA la EditOperation.
+        private static Dictionary<string, object> PrepararValores(Table tabla, Dictionary<string, object> valores)
+        {
+            var campos = tabla.GetDefinition().GetFields()
+                .Where(f => f.IsEditable)
+                .ToDictionary(f => f.Name, f => f, StringComparer.OrdinalIgnoreCase);
+
+            var resultado = new Dictionary<string, object>();
+            foreach (var kv in valores)
+            {
+                if (!campos.TryGetValue(kv.Key, out var campo)) continue;
+                resultado[campo.Name] = ConvertirAlTipo(kv.Value, campo);
+            }
+            return resultado;
+        }
+
+        private static object ConvertirAlTipo(object valor, Field campo)
+        {
+            if (valor == null || valor == DBNull.Value) return null;
+            if (valor is not string s) return valor;
+
+            switch (campo.FieldType)
+            {
+                case FieldType.String:
+                    return campo.Length > 0 && s.Length > campo.Length ? s.Substring(0, campo.Length) : s;
+                case FieldType.Date:
+                    if (string.IsNullOrWhiteSpace(s)) return null;
+                    if (DateTime.TryParse(s, CultureInfo.CurrentCulture, DateTimeStyles.None, out var d) ||
+                        DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+                        return d;
+                    return null;
+                case FieldType.Double:
+                case FieldType.Single:
+                case FieldType.Integer:
+                case FieldType.SmallInteger:
+                case FieldType.BigInteger:
+                    if (string.IsNullOrWhiteSpace(s)) return null;
+                    if (double.TryParse(s, NumberStyles.Any, CultureInfo.CurrentCulture, out var n) ||
+                        double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out n))
+                        return campo.FieldType is FieldType.Double or FieldType.Single ? n : (object)Convert.ToInt64(Math.Round(n));
+                    return null;
+                default:
+                    return string.IsNullOrWhiteSpace(s) ? null : s;
+            }
+        }
         // --- ACTUALIZADOR MAESTRO DE MUESTRAS ---
         public async Task<bool> ActualizarMuestraGeneralAsync(Muestra pMuestra, string nombreTablaDestino)
         {
@@ -425,11 +497,11 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                         {
                             var valores = MapearMuestraADiccionarioDeEdicion(pMuestra);
                             valores["EditadoPor"] = $"{SesionApp.RolActual}/{SesionApp.UsuarioActual}";
-                            op.Modify(row, valores);
+                            op.Modify(row, PrepararValores(fc, valores));
                         }
                     }
                 }
-                return op.Execute();
+                return EjecutarOperacion(op, $"Actualizar {nombreTablaDestino}");
             });
         }
 
@@ -438,6 +510,7 @@ namespace ONT_Hacienda_Pro.AccesoDatos
         // Esto reemplaza tu public void ActualizarMuestraFinal(Muestra pMuestra, Boolean nuevaMuestra)
         public async Task<bool> ProcesarActualizacionMuestraFinalAsync(Muestra pMuestra, bool esNuevaMuestra)
         {
+            UltimoError = null;
             if (esNuevaMuestra)
             {
                 // Si es nueva de cero, tu código original la insertaba/actualizaba en TODAS partes
@@ -469,8 +542,18 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                 {
                     // Copiar geometría del punto de Campo (ver nota arriba).
                     var geom = await ObtenerGeometriaDesdeCampoAsync(pMuestra);
-                    await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO, geom);
-                    return await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL, geom);
+                    if (geom == null)
+                    {
+                        UltimoError = $"La muestra {pMuestra.NumeroMuestra} (zona {pMuestra.CodZonah}, " +
+                                      $"{pMuestra.CodigoProvincia}-{pMuestra.CodigoCanton}-{pMuestra.CodigoDistrito}) " +
+                                      "no existe como punto en MuestrasCampo; no se puede crear en Final sin geometría.";
+                        return false;
+                    }
+                    bool okPos = await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_POSCAMPO, geom);
+                    string errPos = okPos ? null : UltimoError;
+                    bool okFin = await InsertarMuestraGenericaAsync(pMuestra, TBL_MUESTRAS_FINAL, geom);
+                    if (okFin && !okPos) UltimoError = errPos; // Final OK pero Poscampo no: se informa igual
+                    return okFin;
                 }
 
                 bool ok = await ActualizarMuestraGeneralAsync(pMuestra, TBL_MUESTRAS_FINAL);
@@ -508,7 +591,13 @@ namespace ONT_Hacienda_Pro.AccesoDatos
         {
             return await QueuedTask.Run(() =>
             {
-                string where = $"NU_MUESTRA = {m.NumeroMuestra} AND CODIGO_PROVINCIA = '{m.CodigoProvincia}' AND CODIGO_CANTON = '{m.CodigoCanton}'";
+                // Mismo criterio que el legacy MuestraExisteEnFinal (Conexion.cs:2236) y que el
+                // WHERE del UPDATE: prov+cant+dist+zona+#. Antes solo usaba prov+cant+#, y como
+                // la numeración se repite entre distritos/zonas, una muestra de OTRA zona hacía
+                // creer que ya existía → se intentaba UPDATE → 0 filas → "No se pudo guardar".
+                string where = $"CODIGO_PROVINCIA = '{m.CodigoProvincia}' AND CODIGO_CANTON = '{m.CodigoCanton}' " +
+                               $"AND CODIGO_DISTRITO = '{m.CodigoDistrito}' AND cod_zonaH = '{m.CodZonah}' " +
+                               $"AND NU_MUESTRA = {m.NumeroMuestra}";
                 using (var fc = _gdb.OpenDataset<FeatureClass>(tabla))
                 using (var cursor = fc.Search(new QueryFilter { WhereClause = where }, false))
                 {
@@ -532,31 +621,25 @@ namespace ONT_Hacienda_Pro.AccesoDatos
                 var valoresAInsertar = MapearMuestraADiccionarioDeEdicion(pMuestra);
                 valoresAInsertar["EditadoPor"] = $"{SesionApp.RolActual}/{SesionApp.UsuarioActual}";
 
-                // 2. Si hay geometría (SHAPE), la agregamos al diccionario
-                if (geometria != null)
-                {
-                    valoresAInsertar["SHAPE"] = geometria;
-                }
-
-                // 3. Intentamos buscar la capa en el mapa (para que se dibuje de inmediato)
+                // 2. Intentamos buscar la capa en el mapa (para que se dibuje de inmediato)
                 var capaActiva = AppDbContext.BuscarCapaEnMapa(nombreTablaDestino);
 
-                if (capaActiva != null)
+                using (var tablaBd = _gdb.OpenDataset<Table>(nombreTablaDestino))
                 {
-                    // Si la capa está en el mapa, insertamos ahí
-                    op.Create(capaActiva, valoresAInsertar);
-                }
-                else
-                {
-                    // Si no está en el mapa, insertamos directo en la base de datos
-                    using (var tablaBd = _gdb.OpenDataset<Table>(nombreTablaDestino))
-                    {
-                        op.Create(tablaBd, valoresAInsertar);
-                    }
+                    var valores = PrepararValores(tablaBd, valoresAInsertar);
+
+                    // 3. Si hay geometría, va en el campo de forma real de la FC (SHAPE/Shape)
+                    if (geometria != null && tablaBd is FeatureClass fcDestino)
+                        valores[fcDestino.GetDefinition().GetShapeField()] = geometria;
+
+                    if (capaActiva != null)
+                        op.Create(capaActiva, valores);   // en el mapa → se dibuja de inmediato
+                    else
+                        op.Create(tablaBd, valores);      // directo en la base de datos
                 }
 
                 // 4. Se ejecuta el Insert y el Flush automáticamente
-                return op.Execute();
+                return EjecutarOperacion(op, $"Insertar en {nombreTablaDestino}");
             });
         }
         // --- OBTENER MUESTRAS SELECCIONADAS EN EL MAPA ---

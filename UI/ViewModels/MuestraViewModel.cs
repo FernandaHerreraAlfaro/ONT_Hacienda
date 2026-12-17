@@ -490,7 +490,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     }
                     else
                     {
-                        MensajeEstado = "No se pudo crear la muestra.";
+                        MensajeEstado = $"No se pudo crear la muestra. {repo.UltimoError}";
                     }
                     return;
                 }
@@ -512,7 +512,10 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 bool ok = await repo.ProcesarActualizacionMuestraFinalAsync(muestraAGuardar, esNuevaMuestra: false);
                 if (ok) await GuardarConstruccionesAsync();   // igual al legacy: if (GuardarMuestra()) GuardarConstrucciones()
 
-                MensajeEstado = ok ? "Muestra guardada correctamente." : "No se pudo guardar la muestra.";
+                MensajeEstado = ok
+                    ? (string.IsNullOrEmpty(repo.UltimoError) ? "Muestra guardada correctamente."
+                                                              : $"Muestra guardada en Final. Aviso: {repo.UltimoError}")
+                    : $"No se pudo guardar la muestra. {repo.UltimoError}";
             }
             catch (UnauthorizedAccessException ex)
             {
