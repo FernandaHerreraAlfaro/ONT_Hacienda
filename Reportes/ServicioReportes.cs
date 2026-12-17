@@ -147,9 +147,16 @@ namespace ONT_Hacienda_Pro.Reportes
             var report = new LocalReport();
             report.ReportPath = Path.Combine(RutaReports, "ReportAreaFrenteLT.rdlc");
 
-            // Float/Integer del RDLC: se pasan en cultura invariante (es-CR usa coma).
-            static string N(double v) => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-            static string I(int v)    => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // Float/Integer del RDLC: NETCore los PARSEA con CultureInfo.CurrentCulture
+            // (config. regional de Windows), así que hay que formatearlos con esa misma
+            // cultura, como el legacy (ToString() a secas). Con invariante ("1234.5")
+            // en un Windows es-CR (coma decimal) revienta: "The value provided for the
+            // report parameter 'AreaMaxPI' is not valid for its type." (reproducido).
+            // NaN/Infinito tampoco son válidos → 0.
+            static string N(double v) =>
+                (double.IsNaN(v) || double.IsInfinity(v) ? 0d : v)
+                    .ToString("R", System.Globalization.CultureInfo.CurrentCulture);
+            static string I(int v)    => v.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
             bool hayFrente = d.FilasFrente1 != null && d.FilasFrente1.Count > 0;
             report.SetParameters(new[]
