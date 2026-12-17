@@ -363,5 +363,9 @@ namespace ONT_Hacienda_Pro.Objetos
         // Al guardar: Comercial C* → uso 1, I* → uso 3; si no, Residencia → uso 2 (legacy :3829).
         public string TipoResidencia { get; set; } = "";
         public string TipoComercial  { get; set; } = "";
+
+        // Copia superficial: el Guardar de Valor Zonal arma objetos aparte para la BD y el
+        // reporte (el legacy construía LotesTipoTotal nuevos desde el grid).
+        public LotesTipoTotal Clonar() => (LotesTipoTotal)MemberwiseClone();
     }
 }

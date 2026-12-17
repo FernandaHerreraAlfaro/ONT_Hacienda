@@ -85,11 +85,32 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         // Se activa solo después de Calcular; se resetea al re-cargar.
         [ObservableProperty] private bool _mostrarResultados;
 
+        // legacy rowLoteValorar: el ÚLTIMO lote del tipo seleccionado al "Cargar Muestras".
+        // TODAS las muestras se comparan contra este lote al Calcular (aunque haya varias zonas).
+        private LotesTipoTotal _loteAValorar;
+
+        // legacy listaMuestrasGrid / listaMuestrasReporte: muestras releídas de MuestrasFinal
+        // al Calcular (una consulta por fila del grid × cada lote de la lista). De acá salen el
+        // valor de investigación y las muestras del reporte al Guardar.
+        private readonly List<Muestra> _muestrasGrid = new();
+
         // ===============================================================
         //  CONSTRUCTOR
         // ===============================================================
         public ValorZonalViewModel()
         {
+            // legacy dataGridView2_UserDeletingRow: borrar una fila del grid de muestras
+            // la saca también del grid de Resultados (no recalcula estadísticas).
+            Muestras.CollectionChanged += (s, e) =>
+            {
+                if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Remove || e.OldItems == null) return;
+                foreach (FilaMuestraValor f in e.OldItems)
+                {
+                    f.PropertyChanged -= FilaMuestra_PropertyChanged;
+                    MuestrasResultado.Remove(f);
+                }
+            };
+
             ActiveMapViewChangedEvent.Subscribe(OnActiveMapViewChanged);
             if (MapView.Active != null)
                 _ = CargarProvinciasAsync();
@@ -114,6 +135,8 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
 
             Muestras.Clear();
             MuestrasResultado.Clear();
+            _loteAValorar = null;
+            _muestrasGrid.Clear();
 
             ProvinciaSeleccionada = null;
             CantonSeleccionado = null;
@@ -301,27 +324,26 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     return;
                 }
 
-                // Tipo Residencia / Tipo Comercial desde TIPO_USO_OFICINA (solo urbano),
-                // igual al legacy btnConsultarLoteTipo_Click (PostProceso.cs:3683).
-                var lote = lotes[0];
-                if (tipo == "1")
+                // legacy btnConsultarLoteTipo_Click: limpiarCampos() (grids de muestras,
+                // estadísticos, Valor Adoptado y Observaciones); agrega TODAS las filas que
+                // devuelve LOTESTIPO_TOTAL y deja en Observaciones las del último lote.
+                LimpiarCampos();
+                var uso = tipo == "1"
+                    ? await repo.ObtenerTipoUsoOficinaAsync(codProv + codCant + codDist, zonaEfectiva)
+                    : null;
+                foreach (var lote in lotes)
                 {
-                    var uso = await repo.ObtenerTipoUsoOficinaAsync(codProv + codCant + codDist, zonaEfectiva);
-                    if (!string.IsNullOrEmpty(uso?.CodigoTipoConstruccion))
+                    // Tipo Residencia / Tipo Comercial desde TIPO_USO_OFICINA (solo urbano).
+                    if (tipo == "1" && !string.IsNullOrEmpty(uso?.CodigoTipoConstruccion))
                     {
                         lote.CodigoTipoUsoZona      = uso.CodigoTipoUsoZona;
                         lote.CodigoTipoConstruccion = uso.CodigoTipoConstruccion;
                         if (uso.CodigoTipoUsoZona == "2") lote.TipoResidencia = uso.CodigoTipoConstruccion;
                         else                              lote.TipoComercial  = uso.CodigoTipoConstruccion; // 1 comercial / 3 industrial
                     }
+                    LotesAgregados.Add(lote);
+                    Observaciones = lote.Observaciones ?? "";
                 }
-
-                LotesAgregados.Add(lote);
-
-                // Al agregar/quitar zonas, las muestras y resultados previos
-                // dejan de ser válidos. Forzamos al usuario a recargar.
-                LimpiarMuestras();
-                MostrarResultados = false;
 
                 DescripcionLoteTipo = $"{LotesAgregados.Count} zona(s) en la lista.";
                 MensajeEstado = $"Zona {conc} agregada. Total: {LotesAgregados.Count}. Hacé click en 'Cargar Muestras' para procesar.";
@@ -343,6 +365,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             var quitada = LoteSeleccionadoEnLista;
             LotesAgregados.Remove(quitada);
             LoteSeleccionadoEnLista = null;
+            // Si era el lote a valorar, hay que volver a "Cargar Muestras" (en el legacy
+            // borrar esa fila hacía fallar el Calcular).
+            if (ReferenceEquals(quitada, _loteAValorar)) _loteAValorar = null;
 
             // Saca solo las muestras de la zona quitada — preserva las demás
             // para no perder el cálculo de factores ya hecho.
@@ -361,9 +386,11 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         }
 
         // ===============================================================
-        //  CALCULAR DESDE FINALES — para cada Lote en la lista, carga
-        //  MuestrasFinal y computa factores. Las muestras de todas las
-        //  zonas quedan combinadas en una sola tabla.
+        //  CARGAR MUESTRAS — réplica de btnAgregarMuestras_Click del legacy.
+        //  limpiarCampos(); recorre los lotes del grid "Lote a Valorar" cuyo tipo
+        //  (por ÁREA: <5000 urbano, >=5000 rural) es el del radio; el ÚLTIMO de
+        //  ellos queda como lote a valorar (rowLoteValorar). Por cada uno trae
+        //  MuestrasLoteTipo (para el "No Incluir" guardado) y MuestrasFinal.
         // ===============================================================
         [RelayCommand]
         private async Task CalcularDesdeFinalesAsync()
@@ -376,134 +403,212 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
 
             EstaOcupado = true;
             MensajeEstado = "Cargando muestras finales...";
-            // Al recargar muestras, los resultados anteriores se ocultan
-            // hasta que el usuario presione Calcular nuevamente.
-            MostrarResultados = false;
+            LimpiarCampos();
+            _loteAValorar = null;
 
             try
             {
-                var gdb   = await AppDbContext.ObtenerConexionAsync();
-                var repoM = new RepositorioMuestras(gdb);
+                var gdb    = await AppDbContext.ObtenerConexionAsync();
+                var repoM  = new RepositorioMuestras(gdb);
+                var repoLP = new RepositorioLotesYPredios(gdb);
 
-                LimpiarMuestras();
-                int zonasSinMuestras = 0;
+                string codTipoZonaSeleccionada = CodTipoZona;   // radio: "1" urbano / "2" rural
 
-                // Igual al legacy (radio rural/urbano): se procesa SOLO el tipo
-                // seleccionado. Rural y urbano se valoran por separado — no se mezclan
-                // en un mismo promedio (escalas de valor distintas).
-                var lotesDelTipo = LotesAgregados.Where(l => l.CodTipoZona == CodTipoZona).ToList();
-                if (lotesDelTipo.Count == 0)
+                foreach (var lote in LotesAgregados.ToList())
                 {
-                    MensajeEstado = $"No hay lotes {(CodTipoZona == "1" ? "urbanos" : "rurales")} en la lista. " +
-                                    "Cambiá el radio Rural/Urbano al tipo que agregaste, o agregá zonas de este tipo.";
-                    return;
-                }
+                    string codigoTipoZona = TipoPorArea(lote.Area);
+                    // Si no es del tipo seleccionado, saltar esta fila
+                    if (codigoTipoZona != codTipoZonaSeleccionada) continue;
 
-                foreach (var lote in lotesDelTipo)
-                {
-                    // Las muestras guardan la zona COMPLETA (dual) en cod_ZonaH — p.ej.
-                    // "R07/U07" — igual que lote.CodZonaHomogenea, así que se consulta directo.
-                    var muestras = await repoM.ObtenerMuestrasFinalAsync(
-                        lote.CodProvincia, lote.CodCanton, lote.CodDistrito, lote.CodZonaHomogenea);
+                    _loteAValorar = lote;
+                    string concatenado = lote.Concatenado ?? "";
+                    if (concatenado.Length < 5) continue;
+                    string zonaHomogenea = concatenado.Substring(5);
 
-                    if (muestras == null || muestras.Count == 0)
+                    // CARGAR MUESTRAS LOTETIPO (para marcar "No Incluir" como estaba guardado)
+                    var listaMuestrasLoteTipo = await repoLP.ObtenerMuestrasLoteTipoAsync(concatenado, codigoTipoZona);
+
+                    // CARGAR MUESTRAS FINALES de la zona del lote
+                    var lista = await repoM.ObtenerMuestrasFinalAsync(
+                        concatenado.Substring(0, 1), concatenado.Substring(1, 2), concatenado.Substring(3, 2), zonaHomogenea);
+
+                    List<Muestra> listaNueva;
+                    // Igual al legacy: mira la zona del COMBO (no la del lote).
+                    if ((ZonaHomogeneaSeleccionada ?? "").Trim().Length == 3 && codigoTipoZona == "1")
                     {
-                        zonasSinMuestras++;
-                        continue;
+                        listaNueva = new List<Muestra>();
+                        foreach (var m in lista)
+                            if (m.TipoZona == "1") { m.TipoZona = "U"; listaNueva.Add(m); }
+                    }
+                    else
+                    {
+                        listaNueva = ObtenerMuestrasRuralUrbano(codigoTipoZona, lista);
                     }
 
-                    // Separar rural/urbano por ÁREA (legacy obtenerMuestrasRuralUrbano):
-                    // rural (CodTipoZona="2") → Area>=5000; urbano ("1") → Area<5000.
-                    // Area==0 entra en ambos.
-                    // Excepción legacy (PostProceso.cs:4951): zona NO dual (código de 3, ej. "U03")
-                    // valorada como urbana → todas las muestras con TipoZona "1", sin filtro de área.
-                    // No se descartan muestras por valor (el legacy no lo hace).
-                    bool loteRural = lote.CodTipoZona != "1";
-                    bool urbanaSimple = !loteRural && (lote.CodZonaHomogenea ?? "").Trim().Length == 3;
-                    foreach (var m in muestras)
+                    foreach (var m in listaNueva)
                     {
-                        if (urbanaSimple)
-                        {
-                            if ((m.TipoZona ?? "").Trim() != "1") continue;
-                        }
-                        else if (m.Area != 0)
-                        {
-                            if (loteRural && m.Area < 5000) continue;    // urbana en lote rural
-                            if (!loteRural && m.Area >= 5000) continue;  // rural en lote urbano
-                        }
+                        // legacy ObtenerIncluir: 1 en BD = "No Incluir" marcado.
+                        var mlt = listaMuestrasLoteTipo?.FirstOrDefault(x => x.NuMuestra == m.NumeroMuestra);
+                        bool noIncluir = mlt != null && mlt.Incluir == 1;
 
-                        var fila = CalcularFactoresMuestra(m, lote);
-                        fila.LoteTipoConcatenado = lote.Concatenado;
-                        fila.LoteTipoCodTipoZona = lote.CodTipoZona;
-                        fila.MuestraOrigen       = m;
+                        var fila = new FilaMuestraValor
+                        {
+                            NuMuestra      = (int)m.NumeroMuestra,
+                            Concatenado    = concatenado,          // legacy: concatenado del lote
+                            TipoZona       = m.TipoZona,           // "U" / "R"
+                            UsoInmueble    = "",                   // legacy: vacío, lo escribe el valuador (R/C)
+                            AreaLote       = m.Area,
+                            FrenteLote     = m.Frente,
+                            RegLote        = m.Regularidad,
+                            PendienteLote  = m.Pendiente,
+                            NivelLote      = m.Nivel,
+                            ViaLote        = m.TipoVia,
+                            Servicios1Lote = m.Servicios1,
+                            Servicios2Lote = m.Servicios2,
+                            UbicacionLote  = m.Ubicacion,
+                            ClaseSueloLote = ClaseSueloATexto(m.CapacidadUsoSuelo),   // romano → número
+                            HidrologiaLote = m.Hidrologia,
+                            LoteTipoConcatenado = concatenado,
+                            LoteTipoCodTipoZona = codigoTipoZona,
+                            MuestraOrigen  = m,
+                            Incluir        = !noIncluir
+                        };
                         fila.PropertyChanged += FilaMuestra_PropertyChanged;
                         Muestras.Add(fila);
                     }
                 }
 
-                string suffix = zonasSinMuestras > 0
-                    ? $" ({zonasSinMuestras} zona(s) sin muestras)"
-                    : "";
-                MensajeEstado = $"{Muestras.Count} muestra(s) cargadas desde {LotesAgregados.Count} zona(s){suffix}. Presioná 'Calcular' para ver los resultados.";
+                if (_loteAValorar == null)
+                {
+                    MensajeEstado = $"No hay lotes {(codTipoZonaSeleccionada == "1" ? "urbanos" : "rurales")} en la lista " +
+                                    "(el tipo se determina por el área del lote: < 5000 urbano, >= 5000 rural).";
+                    return;
+                }
+
+                MensajeEstado = $"{Muestras.Count} muestra(s) cargadas. Completá 'Residencial o Comercial' (R/C) de las muestras incluidas y presioná 'Calcular'.";
             }
             catch (Exception ex)
             {
-                MensajeEstado = $"Error: {ex.Message}";
+                MensajeEstado = "Surgió un problema al agregar muestras. " + ex.Message;
             }
             finally { EstaOcupado = false; }
         }
 
         // ===============================================================
-        //  CALCULAR VALOR ZONAL — estadísticas de muestras incluidas
+        //  CALCULAR — réplica de btnCalcular_Click del legacy:
+        //  1. Guarda en MuestrasFinal lo editado en el grid de muestras.
+        //  2. Relee cada muestra de MuestrasFinal (valor de investigación).
+        //  3. Lee las características del lote a valorar (rowLoteValorar).
+        //  4. Valida y calcula los factores con los valores del GRID.
+        //  5. Estadísticos con 4 decimales.
         // ===============================================================
         [RelayCommand]
-        private void CalcularValor()
+        private async Task CalcularValorAsync()
         {
-            // Igual que el legacy: Calcular relee las características del lote (que el
-            // usuario pudo editar en "Lote a Valorar") y recalcula los factores.
-            // Validación previa del legacy (ValidarDatosCalculo, PostProceso.cs:4476):
-            // cada muestra incluida debe tener uso R/C y área, frente y regularidad ≠ 0.
-            string error = ValidarDatosCalculo();
-            if (error != null)
+            if (Muestras.Count == 0 || _loteAValorar == null)
             {
-                MensajeEstado = "No se puede realizar el cálculo. " + error;
-                MostrarResultados = false;
+                MensajeEstado = "Primero cargá las muestras con 'Cargar Muestras'.";
                 return;
             }
 
-            RecalcularFactoresDesdeLotes();
-            RecalcularEstadisticas();
-
-            if (CantMuestrasIncluidas == 0 || Muestras.Where(m => m.Incluir).All(m => m.ValorAjustado <= 0))
+            EstaOcupado = true;
+            var errores = new List<string>();
+            try
             {
-                // Caso típico: el Lote a Valorar tiene Regularidad en 0, lo que anula el
-                // factor total (POWER(0,x)=0 → ValorAjustado=0), igual que el legacy.
-                bool hayMuestras   = Muestras.Count > 0;
-                bool hayIncluidas  = Muestras.Any(m => m.Incluir);
-                bool loteSinCaract = LotesAgregados.Any(l => l.Regularidad <= 0);
+                var gdb   = await AppDbContext.ObtenerConexionAsync();
+                var repoM = new RepositorioMuestras(gdb);
 
-                if (hayMuestras && hayIncluidas && loteSinCaract)
-                    MensajeEstado = "El Lote a Valorar tiene Regularidad en 0, lo que anula el cálculo " +
-                                    "(el valor ajustado da 0). Completá las características del lote " +
-                                    "(Regularidad, Pendiente, Nivel, etc.) en el grid 'Lote a Valorar' y volvé a Calcular.";
-                else if (hayMuestras && hayIncluidas)
-                    MensajeEstado = "Las muestras incluidas dan valor ajustado 0. Revisá las características del Lote a Valorar.";
-                else
-                    MensajeEstado = "No hay muestras marcadas como incluidas.";
+                // ---- 1 y 2: registrar los cambios de las muestras y releerlas ----
+                try
+                {
+                    MensajeEstado = "Guardando cambios de las muestras...";
+                    bool esRural = CodTipoZona == "2";
+                    foreach (var fila in Muestras.ToList())
+                    {
+                        string conc = fila.Concatenado ?? "";
+                        if (conc.Length < 5) continue;
+                        var muestra = new Muestra
+                        {
+                            CodigoProvincia   = conc.Substring(0, 1),
+                            CodigoCanton      = conc.Substring(1, 2),
+                            CodigoDistrito    = conc.Substring(3, 2),
+                            CodZonah          = conc.Substring(5),
+                            NumeroMuestra     = fila.NuMuestra,
+                            Area              = fila.AreaLote,
+                            Frente            = fila.FrenteLote,
+                            Regularidad       = fila.RegLote,
+                            Pendiente         = fila.PendienteLote,
+                            Nivel             = fila.NivelLote,
+                            TipoVia           = fila.ViaLote,
+                            // legacy: solo si NO es rural; en rural queda null → se borra.
+                            Ubicacion         = esRural ? null : fila.UbicacionLote,
+                            // legacy: se guarda lo que muestra el grid (número, no romano).
+                            CapacidadUsoSuelo = fila.ClaseSueloLote,
+                            Hidrologia        = fila.HidrologiaLote
+                        };
+                        await repoM.ActualizarMuestraFinalValorZonalAsync(muestra);
+                    }
 
-                MostrarResultados = false;
-                return;
+                    MensajeEstado = "Releyendo muestras...";
+                    _muestrasGrid.Clear();
+                    foreach (var fila in Muestras.ToList())
+                        foreach (var lote in LotesAgregados.ToList())
+                        {
+                            string conc = lote.Concatenado ?? "";
+                            if (conc.Length < 5) continue;
+                            var m = await repoM.ObtenerMuestraEspecificaAsync(
+                                conc.Substring(0, 5), conc.Substring(5), fila.NuMuestra.ToString(), esFinal: true);
+                            if (m != null) _muestrasGrid.Add(m);
+                        }
+                }
+                catch (Exception ex)
+                {
+                    errores.Add("Ha ocurrido un error al calcular los datos. " + ex.Message);
+                }
+
+                // ---- 4: validar ----
+                string error = ValidarDatosCalculo();
+                if (error != null)
+                {
+                    MensajeEstado = "No se puede realizar el cálculo. " + error;
+                    MostrarResultados = false;
+                    return;
+                }
+
+                // ---- 4: factores (sobre el lote a valorar, con los valores del grid) ----
+                foreach (var fila in Muestras)
+                {
+                    var mGrid = _muestrasGrid.FirstOrDefault(x => x.NumeroMuestra == fila.NuMuestra);
+                    double vit = Math.Round(mGrid?.ValorUnitario20 ?? 0, 2);
+                    AplicarFactores(fila, _loteAValorar, vit);
+                }
+
+                // ---- 5: estadísticos ----
+                RecalcularEstadisticas();
+                ActualizarGridResultado();
+                MostrarResultados = true;
+
+                string aviso = "";
+                if (CantMuestrasIncluidas > 0 && MuestrasResultado.All(m => m.ValorAjustado <= 0) && _loteAValorar.Regularidad <= 0)
+                    aviso = " ATENCIÓN: el Lote a Valorar tiene Regularidad en 0 y anula el cálculo (valor ajustado 0).";
+
+                MensajeEstado = (errores.Count > 0 ? string.Join(" ", errores) + " " : "") +
+                    (CantMuestrasIncluidas > 0
+                        ? $"Promedio: {PromedioAjustado:N4} | N={CantMuestrasIncluidas} | CV={CoefVarAjustado:N4}%. Ingresá el Valor Adoptado y guardá." + aviso
+                        : "No hay muestras incluidas en el cálculo.");
             }
-
-            MostrarResultados = true;
-            ActualizarGridResultado();
-            MensajeEstado = $"Promedio: {PromedioAjustado:N2} | N={CantMuestrasIncluidas} | CV={CoefVarAjustado:N2}%. Ingresá el Valor Adoptado y guardá.";
+            catch (Exception ex)
+            {
+                MensajeEstado = "Error realizando los cálculos. " + ex.Message;
+            }
+            finally { EstaOcupado = false; }
         }
 
         // ===============================================================
-        //  GUARDAR — MuestrasLoteTipo + VALOR en LotesTipoTotal.
-        //  Cada zona recibe el mismo ValorZonal calculado del combinado
-        //  (es el resultado del análisis multi-zona).
+        //  GUARDAR — réplica de btnGuardarValorZonal_Click del legacy:
+        //  LotesTipoTotal (desde el grid "Lote a Valorar", solo el tipo del radio
+        //  por área), TIPO_USO_OFICINA, MuestrasLoteTipo (desde el grid Resultados)
+        //  y al final abre el reporte de Valor Zonal (Report6 rural / Report6U urbano).
         // ===============================================================
         [RelayCommand]
         private async Task GuardarAsync()
@@ -524,43 +629,26 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             {
                 var gdb  = await AppDbContext.ObtenerConexionAsync();
                 var repo = new RepositorioLotesYPredios(gdb);
+                string codTipoZonaSeleccionada = CodTipoZona;
 
-                // 1. Guardar muestras con factores agrupadas por su LoteTipo origen.
-                //    Igual al legacy (PostProceso.cs:3862): solo las que entraron al cálculo;
-                //    las marcadas "No Incluir" no se guardan (el reporte AE se arma con estas).
-                var muestrasPorLote = Muestras
-                    .Where(f => f.Incluir && !string.IsNullOrEmpty(f.LoteTipoConcatenado))
-                    .GroupBy(f => new { f.LoteTipoConcatenado, f.LoteTipoCodTipoZona });
-
-                foreach (var grupo in muestrasPorLote)
+                // ---- Guardar en lotes tipo total ----
+                var listaLotesTipoTotal = new List<LotesTipoTotal>();
+                foreach (var lote in LotesAgregados.ToList())
                 {
-                    var lista = grupo
-                        .Select(f => f.AMuestrasLoteTipo(grupo.Key.LoteTipoConcatenado, grupo.Key.LoteTipoCodTipoZona))
-                        .ToList();
-                    if (lista.Count > 0)
-                        await repo.ActualizarMuestrasLoteTipoAsync(lista);
-                }
+                    string codigoTipoZona = TipoPorArea(lote.Area);
+                    if (codigoTipoZona != codTipoZonaSeleccionada) continue;
 
-                // 2. Actualizar valor + estadísticas SOLO en los lotes del tipo
-                //    seleccionado (rural/urbano por separado, igual al legacy que guarda
-                //    solo el tipo del radio: PostProceso.cs:3743).
-                var lotesDelTipo = LotesAgregados.Where(l => l.CodTipoZona == CodTipoZona).ToList();
-                foreach (var lote in lotesDelTipo)
-                {
                     lote.Valor                = ValorZonal;
                     lote.Promedio             = PromedioAjustado;
                     lote.DesviacionEstandar   = DesviacionAjustada;
-                    // En porcentaje (ej. 12.34), como el legacy (tbxCoeficienteVariacion).
                     lote.CoeficienteVariacion = CoefVarAjustado;
                     lote.LimiteInferior       = LimInferior;
                     lote.LimiteSuperior       = LimSuperior;
                     lote.CantidadMuestras     = CantMuestrasIncluidas;
-                    lote.Observaciones        = Observaciones;
-                    lote.CodigoTipoZona       = lote.CodTipoZona;
+                    lote.Observaciones        = (Observaciones ?? "").Trim();
 
-                    // Tipo de uso de la zona (legacy PostProceso.cs:3829): Comercial C* → 1,
-                    // Industrial I* → 3; si no, Residencia → 2. La clase de suelo ya queda en
-                    // romano vía ClaseSueloNumero (lo que se editó en el grid).
+                    // Tipo de uso de la zona (legacy :3829): Comercial C* → 1, Industrial I* → 3;
+                    // si no, Residencia → 2.
                     string com = (lote.TipoComercial  ?? "").Trim();
                     string res = (lote.TipoResidencia ?? "").Trim();
                     if (com.StartsWith("C", StringComparison.OrdinalIgnoreCase))
@@ -569,27 +657,97 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     { lote.CodigoTipoUsoZona = "3"; lote.CodigoTipoConstruccion = com; }
                     else if (res != "")
                     { lote.CodigoTipoUsoZona = "2"; lote.CodigoTipoConstruccion = res; }
+
+                    // El legacy arma un LotesTipoTotal NUEVO desde el grid: el tipo sale del
+                    // área y, en rural, Nivel / Servicios 1 / Ubicación no se cargan (quedan 0 / vacío).
+                    var g = lote.Clonar();
+                    g.CodTipoZona    = codigoTipoZona;
+                    g.CodigoTipoZona = codigoTipoZona;
+                    if (codigoTipoZona != "1")
+                    {
+                        g.Nivel = 0;
+                        g.Servicios1 = 0;
+                        g.CodTipoUbicacionManzana = "";
+                    }
+                    listaLotesTipoTotal.Add(g);
                 }
 
-                // Igual al legacy: primero TIPO_USO_OFICINA, luego LOTESTIPO_TOTAL. El repo
-                // ignora los rurales (CodigoTipoZona "2"). Se omiten los lotes sin tipo de
-                // uso para no sobrescribir con vacío lo que ya hay en la BD.
-                var conUso = lotesDelTipo.Where(l => !string.IsNullOrEmpty(l.CodigoTipoUsoZona) &&
-                                                     !string.IsNullOrEmpty(l.CodigoTipoConstruccion)).ToList();
+                if (listaLotesTipoTotal.Count == 0)
+                {
+                    MensajeEstado = $"No hay lotes {(codTipoZonaSeleccionada == "1" ? "urbanos" : "rurales")} en la lista para guardar.";
+                    return;
+                }
+
+                // Igual al legacy: primero TIPO_USO_OFICINA, luego LOTESTIPO_TOTAL. Se omiten
+                // los lotes sin tipo de uso (en el legacy esos daban error al actualizar).
+                var conUso = listaLotesTipoTotal.Where(l => !string.IsNullOrEmpty(l.CodigoTipoUsoZona) &&
+                                                            !string.IsNullOrEmpty(l.CodigoTipoConstruccion)).ToList();
                 if (conUso.Count > 0)
                     await repo.ActualizarTipoUsoOficinaAsync(conUso);
+                await repo.ActualizarLotesTipoTotalAsync(listaLotesTipoTotal);
 
-                await repo.ActualizarLotesTipoTotalAsync(lotesDelTipo);
+                // ---- Guardar en muestras lote tipo (filas del grid Resultados, por N° muestra) ----
+                var llistaMuestrasLotesTipo = MuestrasResultado
+                    .OrderBy(f => f.NuMuestra)
+                    .Select(f => f.AMuestrasLoteTipo(f.Concatenado, TipoPorArea(f.AreaLote)))
+                    .ToList();
+                if (llistaMuestrasLotesTipo.Count > 0)
+                    await repo.ActualizarMuestrasLoteTipoAsync(llistaMuestrasLotesTipo);
 
-                string tipoTxt = CodTipoZona == "1" ? "urbano" : "rural";
-                DescripcionLoteTipo = $"{lotesDelTipo.Count} zona(s) {tipoTxt} guardadas. Valor: {ValorZonal:N2}";
-                MensajeEstado = $"Guardado ({tipoTxt}). Valor Zonal: {ValorZonal:N2} aplicado a {lotesDelTipo.Count} zona(s) ({CantMuestrasIncluidas} muestras incluidas).";
+                string tipoTxt = codTipoZonaSeleccionada == "1" ? "urbano" : "rural";
+                DescripcionLoteTipo = $"{listaLotesTipoTotal.Count} zona(s) {tipoTxt} guardadas. Valor: {ValorZonal:N2}";
+                MensajeEstado = "Se guardaron correctamente los cálculos.";
+
+                // ---- Generar el reporte (legacy: ReporteCalculoValorZonal / U al guardar) ----
+                try
+                {
+                    AbrirReporteValorZonal(listaLotesTipoTotal, llistaMuestrasLotesTipo, codTipoZonaSeleccionada);
+                }
+                catch (Exception ex)
+                {
+                    MensajeEstado = $"Se guardaron los cálculos, pero no se pudo generar el reporte: {ex.Message}";
+                }
             }
             catch (Exception ex)
             {
-                MensajeEstado = $"Error al guardar: {ex.Message}";
+                MensajeEstado = $"Surgió un error al guardar los cálculos. Detalle: {ex.Message}";
             }
             finally { EstaOcupado = false; }
+        }
+
+        // Réplica del final de btnGuardarValorZonal_Click + ctor de ReporteCalculoValorZonal/U.
+        private void AbrirReporteValorZonal(List<LotesTipoTotal> lotes, List<MuestrasLoteTipo> muestrasLT, string codTipoZona)
+        {
+            // listaMuestrasReporte: muestras releídas al Calcular que están en MuestrasLoteTipo
+            // (doble bucle del legacy, en el orden de la lista releída).
+            var listaMuestrasReporte = new List<Muestra>();
+            foreach (var m in _muestrasGrid)
+                foreach (var mlt in muestrasLT)
+                    if (mlt.NuMuestra == m.NumeroMuestra) listaMuestrasReporte.Add(m);
+
+            // Clase de suelo en número para el reporte (no romano).
+            var lotesReporte = lotes.Select(l => l.Clonar()).ToList();
+            foreach (var l in lotesReporte)
+                l.CodTipoUsoTierra = ClaseSueloATexto(l.CodTipoUsoTierra);
+
+            // ctor: "INDICAR EL TIPO DE LOTE" (1 → U, si no → R). Si la muestra ya trae U/R
+            // (por un guardado anterior en la misma sesión) se respeta.
+            foreach (var m in listaMuestrasReporte)
+                if (m.TipoZona != "U" && m.TipoZona != "R")
+                    m.TipoZona = m.TipoZona == "1" ? "U" : "R";
+
+            // ctor: MuestrasLoteTipo en el mismo orden que las muestras.
+            var muestrasLT2 = new List<MuestrasLoteTipo>();
+            foreach (var m in listaMuestrasReporte)
+                muestrasLT2.AddRange(muestrasLT.Where(x => x.NuMuestra == (int)m.NumeroMuestra));
+
+            byte[] bytes = codTipoZona == "1"
+                ? Reportes.ServicioReportes.GenerarReporteValorZonalU(lotesReporte, listaMuestrasReporte, muestrasLT2)
+                : Reportes.ServicioReportes.GenerarReporteValorZonal(lotesReporte, listaMuestrasReporte, muestrasLT2);
+
+            string conc  = (lotes.FirstOrDefault()?.Concatenado ?? "").Replace("/", "-");
+            string fecha = DateTime.Now.ToString("ddMMyyyy_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            Reportes.ServicioReportes.AbrirExcel(bytes, $"ReporteCalculoValorZonal{conc}{(codTipoZona == "1" ? "U" : "R")}_{fecha}.xlsx");
         }
 
         // ===============================================================
@@ -609,50 +767,71 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         }
 
         // ===============================================================
-        //  MOTOR PRIVADO — recalcula estadísticas de muestras incluidas
+        //  MOTOR PRIVADO
         // ===============================================================
-        // Réplica de ValidarDatosCalculo del legacy: solo revisa las muestras incluidas.
-        // Devuelve null si todo está bien, o el mensaje de la primera muestra inválida.
+        // Réplica de ValidarDatosCalculo del legacy: solo las muestras incluidas
+        // (sin "No Incluir"); uso R/C escrito en el grid, área/frente/regularidad ≠ 0.
+        // El legacy se queda con el ÚLTIMO error encontrado.
         private string ValidarDatosCalculo()
         {
+            string mensaje = null;
             foreach (var f in Muestras.Where(m => m.Incluir))
             {
                 string uso = (f.UsoInmueble ?? "").Trim();
-                if (uso != "R" && uso != "C") return $"Uso inmueble inválido para la muestra {f.NuMuestra}.";
-                if (f.AreaLote   == 0) return $"Área inválida para la muestra {f.NuMuestra}.";
-                if (f.FrenteLote == 0) return $"Frente inválido para la muestra {f.NuMuestra}.";
-                if (f.RegLote    == 0) return $"Regularidad inválida para la muestra {f.NuMuestra}.";
+                if (uso != "R" && uso != "C") mensaje = $"Uso inmueble inválido para la muestra {f.NuMuestra}.";
+                if (f.AreaLote   == 0) mensaje = $"Área inválida para la muestra {f.NuMuestra}.";
+                if (f.FrenteLote == 0) mensaje = $"Frente inválido para la muestra {f.NuMuestra}.";
+                if (f.RegLote    == 0) mensaje = $"Regularidad inválida para la muestra {f.NuMuestra}.";
             }
-            return null;
+            return mensaje;
         }
 
+        // Estadísticos sobre el grid Resultados (muestras incluidas), con las mismas
+        // fórmulas y redondeos (4 decimales) del legacy.
         private void RecalcularEstadisticas()
         {
             double[] vals = Muestras
-                .Where(m => m.Incluir)   // como el legacy: todas las incluidas, aunque den 0
-                .Select(m => m.ValorAjustado)
+                .Where(m => m.Incluir)
+                .Select(m => Math.Round(m.ValorAjustado, 4))
                 .ToArray();
 
+            CantMuestrasIncluidas = vals.Length;
             if (vals.Length == 0)
             {
                 PromedioAjustado = DesviacionAjustada = CoefVarAjustado = 0;
-                LimInferior = LimSuperior = 0;   // no se toca ValorZonal (valor adoptado del usuario)
-                CantMuestrasIncluidas = 0;
+                LimInferior = LimSuperior = 0;
                 return;
             }
 
-            PromedioAjustado      = Math.Round(Estadisticas.Promedio(vals), 2);
-            DesviacionAjustada    = Math.Round(Estadisticas.DesviacionEstandar(vals), 2);
-            CoefVarAjustado       = Math.Round(Estadisticas.CoeficienteVariacion(vals) * 100, 2);
-            LimInferior           = Math.Round(vals.Min(), 2);
-            LimSuperior           = Math.Round(vals.Max(), 2);
-            CantMuestrasIncluidas = vals.Length;
-            // El Valor Adoptado NO se auto-setea al promedio: lo ingresa el valuador
-            // (igual que el legacy tbxValorAdoptado) y puede diferir del promedio
-            // (p.ej. promedio 2700 → adoptado 3200 por criterio pericial).
+            double promedio = vals.Average();
+            // n-1 como el legacy; con una sola muestra el legacy daba NaN → acá 0.
+            double desviacion = vals.Length > 1
+                ? Math.Sqrt(vals.Sum(d => Math.Pow(d - promedio, 2)) / (vals.Length - 1))
+                : 0;
+            double coef = (desviacion == 0 && promedio == 0) ? 0 : (desviacion / promedio) * 100;
+
+            PromedioAjustado   = Math.Round(promedio, 4);
+            DesviacionAjustada = Math.Round(desviacion, 4);
+            CoefVarAjustado    = Math.Round(coef, 4);
+            LimInferior        = Math.Round(LimiteLegacy(vals, inferior: true), 4);
+            LimSuperior        = Math.Round(LimiteLegacy(vals, inferior: false), 4);
+            // El Valor Adoptado NO se auto-setea: lo ingresa el valuador.
         }
 
-        // Reconstruye el grid "Resultados" con SOLO las muestras incluidas (ValorAjustado>0).
+        // legacy ObtenerLimiteInferior / ObtenerLimiteSuperior (con su particularidad: si el
+        // primer valor es <= 0 ya no lo reemplaza).
+        private static double LimiteLegacy(double[] v, bool inferior)
+        {
+            double lim = v[0];
+            for (int t = 1; t < v.Length; t++)
+            {
+                if (lim <= 0) continue;
+                if (inferior ? lim > v[t] : lim < v[t]) lim = v[t];
+            }
+            return lim;
+        }
+
+        // Grid "Resultados" = muestras incluidas del último Calcular (legacy dataGridView3).
         private void ActualizarGridResultado()
         {
             MuestrasResultado.Clear();
@@ -660,20 +839,9 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 MuestrasResultado.Add(m);
         }
 
-        // Al togglear "No Incluir" en el grid de arriba: recalcula estadística, refresca
-        // el grid Resultados (la fila excluida desaparece) y actualiza el mensaje.
-        private void FilaMuestra_PropertyChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName != nameof(FilaMuestraValor.Incluir)) return;
-            if (!MostrarResultados) return;
-
-            RecalcularEstadisticas();
-            ActualizarGridResultado();
-
-            MensajeEstado = CantMuestrasIncluidas > 0
-                ? $"Promedio: {PromedioAjustado:N2} | N={CantMuestrasIncluidas} | CV={CoefVarAjustado:N2}%. Ingresá el Valor Adoptado y guardá."
-                : "No hay muestras marcadas como incluidas.";
-        }
+        // Igual al legacy: marcar/desmarcar "No Incluir" NO recalcula nada; hay que
+        // volver a presionar Calcular.
+        private void FilaMuestra_PropertyChanged(object sender, PropertyChangedEventArgs e) { }
 
         // Limpia Muestras + Resultados desuscribiendo el handler de cada fila.
         private void LimpiarMuestras()
@@ -681,142 +849,121 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             foreach (var f in Muestras) f.PropertyChanged -= FilaMuestra_PropertyChanged;
             Muestras.Clear();
             MuestrasResultado.Clear();
+            _muestrasGrid.Clear();
         }
 
-        // Recalcula los FACTORES de cada muestra desde las características ACTUALES del
-        // lote (el usuario pudo editarlas en el grid "Lote a Valorar"). Igual que el
-        // legacy, que en Calcular relee rowLoteValorar. Los factores/ValorAjustado se
-        // actualizan en la misma fila; el grid Resultados se refresca al reconstruirse.
-        private void RecalcularFactoresDesdeLotes()
+        // legacy limpiarCampos(): grids de muestras, estadísticos, Valor Adoptado y Observaciones.
+        private void LimpiarCampos()
         {
-            foreach (var fila in Muestras)
-            {
-                if (fila.MuestraOrigen == null) continue;
-                var lote = LotesAgregados.FirstOrDefault(
-                    l => l.Concatenado == fila.LoteTipoConcatenado && l.CodTipoZona == fila.LoteTipoCodTipoZona);
-                if (lote == null) continue;
-
-                var r = CalcularFactoresMuestra(fila.MuestraOrigen, lote);
-                fila.ValorInvestigacionLote = r.ValorInvestigacionLote;
-                fila.FactorPorArea          = r.FactorPorArea;
-                fila.FactorPorAreaAjustado  = r.FactorPorAreaAjustado;
-                fila.FactorFrente           = r.FactorFrente;
-                fila.FactorRegularidad      = r.FactorRegularidad;
-                fila.FactorPendiente        = r.FactorPendiente;
-                fila.FactorNivel            = r.FactorNivel;
-                fila.FactorTipoVia          = r.FactorTipoVia;
-                fila.FactorServicios1       = r.FactorServicios1;
-                fila.FactorServicios2       = r.FactorServicios2;
-                fila.FactorUbicacion        = r.FactorUbicacion;
-                fila.FactorClaseSuelo       = r.FactorClaseSuelo;
-                fila.FactorHidrologia       = r.FactorHidrologia;
-                fila.FactorAjusteTotal      = r.FactorAjusteTotal;
-                fila.ValorAjustado          = r.ValorAjustado;
-            }
+            LimpiarMuestras();
+            PromedioAjustado = DesviacionAjustada = CoefVarAjustado = 0;
+            LimInferior = LimSuperior = 0;
+            CantMuestrasIncluidas = 0;
+            ValorZonal = 0;
+            Observaciones = "";
+            MostrarResultados = false;
         }
 
         // ===============================================================
-        //  MOTOR PRIVADO — calcular factores para una muestra
+        //  FACTORES de una fila — réplica del bucle de btnCalcular_Click.
+        //  Usa los valores del GRID de muestras (editables) contra el lote a
+        //  valorar; la rama urbana/rural la decide la columna "Tipo Lote a
+        //  Valorar" (U / R) de la fila. Factores redondeados a 4 decimales
+        //  (como quedaban en el grid); el valor ajustado usa el total sin redondear.
         // ===============================================================
-        private static FilaMuestraValor CalcularFactoresMuestra(Muestra m, LotesTipoTotal lote)
+        private static void AplicarFactores(FilaMuestraValor fila, LotesTipoTotal lote, double valorInv)
         {
-            bool esUrbano = lote.CodTipoZona == "1";
+            fila.ValorInvestigacionLote = valorInv;
+            if (!fila.Incluir) return;   // "No Incluir": no se calcula (sale de Resultados)
 
-            double areaLote   = lote.Area;
-            double areaM      = m.Area;
-            double frenteLote = lote.Frente;
-            double frenteM    = m.Frente;
+            string tz = (fila.TipoZona ?? "").Trim();
+            double areaM = fila.AreaLote, areaLote = lote.Area;
 
-            float fArea, fAreaAj, fFrente, fReg, fPend, fNivel, fVia, fS1, fS2, fUbic, fSuelo, fHidro;
+            double fArea = 0, fAreaAj = 0, fFrente = 0, fS1 = 0, fNivel = 0, fUbic = 0, fSuelo = 0, fHidro = 0;
 
-            // ORDEN LEGACY: los factores se calculan f(muestra, lote) — la MUESTRA va
-            // PRIMERO. El legacy pasa dataGridView2=muestra y rowLoteValorar=lote
-            // (PostProceso.cs:4149-4171 lote, 4223+ muestra). El Pro los tenía al revés
-            // en TODOS los factores → salían recíprocos. Se intercambiaron los argumentos.
-            if (esUrbano)
+            if (tz == "U")
             {
-                fArea   = (float)ServicioCalculos.FactorAreaUrbano(areaM, areaLote);
-                fAreaAj = (float)ServicioCalculos.FactorAreaUrbanoAjustado(areaM, areaLote);
-                fFrente = (float)ServicioCalculos.FactorFrenteUrbano(frenteM, frenteLote);
-                fReg    = (float)ServicioCalculos.FactorRegularidad(areaM, areaLote, m.Regularidad, lote.Regularidad);
-                fPend   = (float)ServicioCalculos.FactorPendienteUrbano(m.Pendiente, lote.Pendiente);
-                fNivel  = (float)ServicioCalculos.FactorNivel(lote.Nivel, m.Nivel);
-                fVia    = (float)ServicioCalculos.FactorTipoVia(ParseD(m.TipoVia), ParseD(lote.CodTipovia));
-                fS1     = (float)ServicioCalculos.FactorServicios1Urbano(lote.Servicios1, m.Servicios1);
-                fS2     = (float)ServicioCalculos.FactorServicios2(lote.Servicios2, m.Servicios2);
-                // Ubicación: uso = usoInmueble de la muestra (C→-0.111, resto→-0.0255).
-                fUbic   = (float)ServicioCalculos.FactorUbicacion(
-                              ParseI(m.Ubicacion), ParseI(lote.CodTipoUbicacionManzana),
-                              areaM, areaLote, m.UsoInmueble);
-                fSuelo  = 1f;
-                fHidro  = 1f;
+                fArea   = ServicioCalculos.FactorAreaUrbano(areaM, areaLote);
+                fAreaAj = ServicioCalculos.FactorAreaUrbanoAjustado(areaM, areaLote);
+                fFrente = ServicioCalculos.FactorFrenteUrbano(fila.FrenteLote, lote.Frente);
+                fS1     = ServicioCalculos.FactorServicios1Urbano(lote.Servicios1, fila.Servicios1Lote);
+                fNivel  = ServicioCalculos.FactorNivel(lote.Nivel, fila.NivelLote);
+                fUbic   = ServicioCalculos.FactorUbicacion(
+                              ParseI(fila.UbicacionLote), ParseI(lote.CodTipoUbicacionManzana),
+                              areaM, areaLote, (fila.UsoInmueble ?? "").Trim());
+                fSuelo  = 1;
+                fHidro  = 1;
             }
-            else
+            else if (tz == "R")
             {
-                fArea   = (float)ServicioCalculos.FactorAreaRural(areaM, areaLote);
-                fAreaAj = fArea;
-                fFrente = (float)ServicioCalculos.FactorFrenteRural(frenteM, frenteLote);
-                // Regularidad SÍ aplica a rural (legacy PostProceso.cs:4330-4337).
-                fReg    = (float)ServicioCalculos.FactorRegularidad(areaM, areaLote, m.Regularidad, lote.Regularidad);
-                fPend   = (float)ServicioCalculos.FactorPendiente(m.Pendiente, lote.Pendiente);
-                fNivel  = 1f;
-                fVia    = (float)ServicioCalculos.FactorTipoVia(ParseD(m.TipoVia), ParseD(lote.CodTipovia));
-                fS1     = 1f;
-                fS2     = (float)ServicioCalculos.FactorServicios2(lote.Servicios2, m.Servicios2);
-                fUbic   = 1f;
-                fSuelo  = (float)ServicioCalculos.FactorCapacidadUsoSuelo(
-                              ClaseSueloANumero(lote.CodTipoUsoTierra), ClaseSueloANumero(m.CapacidadUsoSuelo));
-                fHidro  = (float)ServicioCalculos.FactorHidrologia(
-                              ParseD(lote.CodTipoHidrologia), ParseD(m.Hidrologia));
+                fArea   = ServicioCalculos.FactorAreaRural(areaM, areaLote);
+                fFrente = ServicioCalculos.FactorFrenteRural(fila.FrenteLote, lote.Frente);
+                fNivel  = 1;
+                fS1     = 1;
+                fUbic   = 1;
+                fSuelo  = ServicioCalculos.FactorCapacidadUsoSuelo(
+                              ClaseSueloANumero(lote.CodTipoUsoTierra), ClaseSueloANumero(fila.ClaseSueloLote));
+                fHidro  = ServicioCalculos.FactorHidrologia(
+                              ParseD(lote.CodTipoHidrologia), ParseD(fila.HidrologiaLote));
             }
 
-            // El factor total usa el factor de área NO ajustado (fArea), igual que el
-            // legacy (PostProceso.cs:4230 facArea = facUrbanoArea, y total en :4387).
-            // fAreaAj (tope 1.2) es solo para mostrar en su columna, NO entra al total.
-            float factorTotal = fArea * fFrente * fReg * fPend * fNivel * fVia * fS1 * fS2 * fUbic * fSuelo * fHidro;
-            // Valor de investigación = valor unitario −20% (ValorUnitario20), igual al legacy
-            // (ObtenerValorInvestigacion, PostProceso.cs:4524), redondeado a 2 como su grid.
-            double valorInv   = Math.Round(m.ValorUnitario20, 2);
-            double valorAj    = Math.Round(valorInv * factorTotal, 2);
+            double fReg  = ServicioCalculos.FactorRegularidad(areaM, areaLote, fila.RegLote, lote.Regularidad);
+            double fPend = tz == "U"
+                ? ServicioCalculos.FactorPendienteUrbano(fila.PendienteLote, lote.Pendiente)
+                : ServicioCalculos.FactorPendiente(fila.PendienteLote, lote.Pendiente);
+            double fVia  = ServicioCalculos.FactorTipoVia(ParseD(fila.ViaLote), ParseD(lote.CodTipovia));
+            double fS2   = ServicioCalculos.FactorServicios2(lote.Servicios2, fila.Servicios2Lote);
 
-            return new FilaMuestraValor
+            // Rural incluye clase de suelo e hidrología; el resto (urbano) no.
+            // El área del total es la NO ajustada.
+            double total = tz == "R"
+                ? fArea * fFrente * fReg * fPend * fNivel * fVia * fS1 * fS2 * fUbic * fSuelo * fHidro
+                : fArea * fFrente * fReg * fPend * fNivel * fVia * fS1 * fS2 * fUbic;
+
+            fila.FactorPorArea         = R4(fArea);
+            fila.FactorPorAreaAjustado = tz == "U" ? R4(fAreaAj) : 0f;   // rural: columna vacía en el legacy
+            fila.FactorFrente          = R4(fFrente);
+            fila.FactorRegularidad     = R4(fReg);
+            fila.FactorPendiente       = R4(fPend);
+            fila.FactorNivel           = R4(fNivel);
+            fila.FactorTipoVia         = R4(fVia);
+            fila.FactorServicios1      = R4(fS1);
+            fila.FactorServicios2      = R4(fS2);
+            fila.FactorUbicacion       = R4(fUbic);
+            fila.FactorClaseSuelo      = R4(fSuelo);
+            fila.FactorHidrologia      = R4(fHidro);
+            fila.FactorAjusteTotal     = R4(total);
+            fila.ValorAjustado         = Math.Round(valorInv * total, 2);
+        }
+
+        private static float R4(double v) => (float)Math.Round(v, 4);
+
+        // Tipo de lote por área, como el legacy (fila del grid): < 5000 urbano "1", si no rural "2".
+        private static string TipoPorArea(double area) => area < 5000 ? "1" : "2";
+
+        // legacy obtenerMuestrasRuralUrbano: "2" rural → Area >= 5000 o 0; urbano →
+        // 0 < Area < 5000 o 0. Marca TipoZona R/U y ordena por número de muestra.
+        private static List<Muestra> ObtenerMuestrasRuralUrbano(string codTipoZona, List<Muestra> lista)
+        {
+            var nueva = new List<Muestra>();
+            foreach (var m in lista ?? new List<Muestra>())
             {
-                NuMuestra              = (int)m.NumeroMuestra,
-                ValorInvestigacionLote = valorInv,
-                FactorPorArea          = fArea,
-                FactorPorAreaAjustado  = fAreaAj,
-                FactorFrente           = fFrente,
-                FactorRegularidad      = fReg,
-                FactorPendiente        = fPend,
-                FactorNivel            = fNivel,
-                FactorTipoVia          = fVia,
-                FactorServicios1       = fS1,
-                FactorServicios2       = fS2,
-                FactorUbicacion        = fUbic,
-                FactorClaseSuelo       = fSuelo,
-                FactorHidrologia       = fHidro,
-                FactorAjusteTotal      = factorTotal,
-                ValorAjustado          = valorAj,
-                Incluir                = true,
-                Justificacion          = "",
-                // Datos físicos de la muestra (para el DataGrid Lote Tipo)
-                // Zona = prov+cant+dist + (R si rural / U si urbano) + número de zona.
-                // Ej: 6 + 10 + 01 + R + 17 = "61001R17".
-                Concatenado            = $"{m.CodigoProvincia}{m.CodigoCanton}{m.CodigoDistrito}{(esUrbano ? "U" : "R")}{NumeroZona(m.CodZonah)}",
-                TipoZona               = m.TipoZona,
-                UsoInmueble            = m.UsoInmueble,
-                AreaLote               = m.Area,
-                FrenteLote             = m.Frente,
-                RegLote                = m.Regularidad,
-                PendienteLote          = m.Pendiente,
-                NivelLote              = m.Nivel,
-                ViaLote                = m.TipoVia,
-                Servicios1Lote         = m.Servicios1,
-                Servicios2Lote         = m.Servicios2,
-                UbicacionLote          = m.Ubicacion,
-                ClaseSueloLote         = m.CapacidadUsoSuelo,
-                HidrologiaLote         = m.Hidrologia
-            };
+                if (codTipoZona == "2")
+                {
+                    if (m.Area >= 5000 || m.Area == 0.0) { m.TipoZona = "R"; nueva.Add(m); }
+                }
+                else if ((m.Area < 5000 && m.Area > 0) || m.Area == 0.0) { m.TipoZona = "U"; nueva.Add(m); }
+            }
+            return nueva.OrderBy(x => x.NumeroMuestra).ToList();
+        }
+
+        // Clase de suelo para mostrar en el grid / reporte: romano I..VIII → "1".."8".
+        // (Si ya viene en número —el legacy la guarda así al Calcular— se deja igual.)
+        private static string ClaseSueloATexto(string s)
+        {
+            string v = (s ?? "").Trim();
+            int i = Array.IndexOf(new[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }, v.ToUpperInvariant());
+            return i >= 0 ? (i + 1).ToString() : v;
         }
 
         private static double ParseD(string s) =>

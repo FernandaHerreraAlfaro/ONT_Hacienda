@@ -1291,19 +1291,19 @@
                                                             UpdateSourceTrigger=PropertyChanged}"/>
                                 <DataGridTextColumn    Header="Concatenado"           Width="90"  Binding="{Binding Concatenado}"                           IsReadOnly="True"/>
                                 <DataGridTextColumn    Header="N° Muestra"            Width="75"  Binding="{Binding NuMuestra}"                             IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Tipo Lote a Valorar"   Width="120" Binding="{Binding TipoZona}"                              IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Residencial o Comercial" Width="140" Binding="{Binding UsoInmueble}"                         IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Área del Lote"         Width="80"  Binding="{Binding AreaLote,      StringFormat=F2}"        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Frente"                Width="65"  Binding="{Binding FrenteLote,    StringFormat=F2}"        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Reg."                  Width="60"  Binding="{Binding RegLote,       StringFormat=F2}"        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Pendiente"             Width="70"  Binding="{Binding PendienteLote, StringFormat=F2}"        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Nivel"                 Width="60"  Binding="{Binding NivelLote,     StringFormat=F2}"        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Vía"                   Width="50"  Binding="{Binding ViaLote}"                               IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="S1"                    Width="45"  Binding="{Binding Servicios1Lote}"                        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="S2"                    Width="45"  Binding="{Binding Servicios2Lote}"                        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Ubic."                 Width="55"  Binding="{Binding UbicacionLote}"                         IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Clase Suelo"           Width="80"  Binding="{Binding ClaseSueloLote}"                        IsReadOnly="True"/>
-                                <DataGridTextColumn    Header="Hidrología"            Width="*"   Binding="{Binding HidrologiaLote}"                        IsReadOnly="True"/>
+                                <DataGridTextColumn    Header="Tipo Lote a Valorar"   Width="120" Binding="{Binding TipoZona}"                              />
+                                <DataGridTextColumn    Header="Residencial o Comercial" Width="140" Binding="{Binding UsoInmueble}"                         />
+                                <DataGridTextColumn    Header="Área del Lote"         Width="80"  Binding="{Binding AreaLote,      StringFormat=F2}"        />
+                                <DataGridTextColumn    Header="Frente"                Width="65"  Binding="{Binding FrenteLote,    StringFormat=F2}"        />
+                                <DataGridTextColumn    Header="Reg."                  Width="60"  Binding="{Binding RegLote,       StringFormat=F2}"        />
+                                <DataGridTextColumn    Header="Pendiente"             Width="70"  Binding="{Binding PendienteLote, StringFormat=F2}"        />
+                                <DataGridTextColumn    Header="Nivel"                 Width="60"  Binding="{Binding NivelLote,     StringFormat=F2}"        />
+                                <DataGridTextColumn    Header="Vía"                   Width="50"  Binding="{Binding ViaLote}"                               />
+                                <DataGridTextColumn    Header="S1"                    Width="45"  Binding="{Binding Servicios1Lote}"                        />
+                                <DataGridTextColumn    Header="S2"                    Width="45"  Binding="{Binding Servicios2Lote}"                        />
+                                <DataGridTextColumn    Header="Ubic."                 Width="55"  Binding="{Binding UbicacionLote}"                         />
+                                <DataGridTextColumn    Header="Clase Suelo"           Width="80"  Binding="{Binding ClaseSueloLote}"                        />
+                                <DataGridTextColumn    Header="Hidrología"            Width="*"   Binding="{Binding HidrologiaLote}"                        />
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
@@ -1325,7 +1325,7 @@
                         <DataGrid Grid.Row="1"
                                   ItemsSource="{Binding MuestrasResultado}"
                                   AutoGenerateColumns="False"
-                                  CanUserAddRows="False" IsReadOnly="True"
+                                  CanUserAddRows="False" IsReadOnly="False"
                                   HeadersVisibility="Column" FontSize="11"
                                   GridLinesVisibility="All"
                                   HorizontalScrollBarVisibility="Auto">
@@ -1370,12 +1370,12 @@
                             <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Margin="0,2">
                                 <TextBlock Text="Promedio:" VerticalAlignment="Center" Width="110" FontSize="11"/>
                                 <TextBox Width="100" IsReadOnly="True" FontSize="11"
-                                         Text="{Binding PromedioAjustado, StringFormat=N2}"/>
+                                         Text="{Binding PromedioAjustado, StringFormat=N4}"/>
                             </StackPanel>
                             <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
                                 <TextBlock Text="Límite Inferior:" VerticalAlignment="Center" Width="110" FontSize="11"/>
                                 <TextBox Width="100" IsReadOnly="True" FontSize="11"
-                                         Text="{Binding LimInferior, StringFormat=N2}"/>
+                                         Text="{Binding LimInferior, StringFormat=N4}"/>
                             </StackPanel>
                             <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="0,2">
                                 <TextBlock Text="Valor Adoptado:" VerticalAlignment="Center" Width="110" FontSize="11"/>
@@ -1387,19 +1387,19 @@
                             <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,2">
                                 <TextBlock Text="Desviación Estándar:" VerticalAlignment="Center" Width="110" FontSize="11"/>
                                 <TextBox Width="100" IsReadOnly="True" FontSize="11"
-                                         Text="{Binding DesviacionAjustada, StringFormat=N2}"/>
+                                         Text="{Binding DesviacionAjustada, StringFormat=N4}"/>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
                                 <TextBlock Text="Límite Superior:" VerticalAlignment="Center" Width="110" FontSize="11"/>
                                 <TextBox Width="100" IsReadOnly="True" FontSize="11"
-                                         Text="{Binding LimSuperior, StringFormat=N2}"/>
+                                         Text="{Binding LimSuperior, StringFormat=N4}"/>
                             </StackPanel>
 
                             <!-- Fila 3 -->
                             <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" Margin="0,2">
                                 <TextBlock Text="Coeficiente de Variación:" VerticalAlignment="Center" Width="110" FontSize="11"/>
                                 <TextBox Width="80" IsReadOnly="True" FontSize="11"
-                                         Text="{Binding CoefVarAjustado, StringFormat=N2}"/>
+                                         Text="{Binding CoefVarAjustado, StringFormat=N4}"/>
                                 <TextBlock Text="%" VerticalAlignment="Center" Margin="2,0,0,0" FontSize="11"/>
                             </StackPanel>
                             <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
