@@ -40,6 +40,46 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         [ObservableProperty] private bool   _estaOcupado;
 
         // ===============================================================
+        //  OPCIONES DEL "REPORTE CALCULO VALOR ZONAL" (legacy: radioButton1
+        //  Urbano / radioButton2 Rural + rdbUReportes1/2 para zonas U/U)
+        // ===============================================================
+        [ObservableProperty] private bool   _esUrbanoVZ;
+        [ObservableProperty] private bool   _esRuralVZ;
+        [ObservableProperty] private string _subZonaVZ1 = "";
+        [ObservableProperty] private string _subZonaVZ2 = "";
+        [ObservableProperty] private bool   _esZonaDualVZ;      // zona "U??/U??"
+        [ObservableProperty] private bool   _subZonaVZ1Sel;
+        [ObservableProperty] private bool   _subZonaVZ2Sel;
+
+        // Los radios de sub-zona solo se habilitan con Urbano (legacy
+        // radioButton1/2_CheckedChanged).
+        public bool SubZonasVZHabilitadas => EsZonaDualVZ && EsUrbanoVZ;
+        partial void OnEsZonaDualVZChanged(bool value) => OnPropertyChanged(nameof(SubZonasVZHabilitadas));
+        partial void OnEsUrbanoVZChanged(bool value)   => OnPropertyChanged(nameof(SubZonasVZHabilitadas));
+        partial void OnEsRuralVZChanged(bool value)
+        {
+            if (value) { SubZonaVZ1Sel = false; SubZonaVZ2Sel = false; }
+        }
+
+        // legacy cmbZonaHomogeneaReporte_SelectedIndexChanged: si la zona es
+        // "U??/U??" se ofrecen las dos sub-zonas.
+        partial void OnZonaHomogeneaSeleccionadaChanged(string value)
+        {
+            SubZonaVZ1 = ""; SubZonaVZ2 = "";
+            SubZonaVZ1Sel = false; SubZonaVZ2Sel = false;
+            EsZonaDualVZ = false;
+
+            var partes = (value ?? "").Trim().Split('/');
+            if (partes.Length == 2 && partes[0].Length == 3 && partes[1].Length == 3 &&
+                partes[0].StartsWith("U") && partes[1].StartsWith("U"))
+            {
+                SubZonaVZ1 = partes[0];
+                SubZonaVZ2 = partes[1];
+                EsZonaDualVZ = true;
+            }
+        }
+
+        // ===============================================================
         //  CONSTRUCTOR
         // ===============================================================
         public ReportesViewModel()
@@ -106,6 +146,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 var repo = new RepositorioCatalogos(gdb);
                 var data = await repo.ObtenerDistritosAsync(codProv, codCant);
                 foreach (var kvp in data) Distritos.Add(kvp.Value);
+                Distritos.Add(TODOS);   // legacy cmbCantonReporte: distritos.Add("Todos")
             }
             catch { }
         }
@@ -113,6 +154,13 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
         partial void OnDistritoSeleccionadoChanged(string value)
         {
             if (string.IsNullOrEmpty(value)) return;
+            if (value == TODOS)
+            {
+                // Sin distrito no hay zonas: solo "Todas" (todo el cantón).
+                ZonasHomogeneas.Clear();
+                ZonasHomogeneas.Add(TODAS);
+                return;
+            }
             _ = CargarZonasAsync(
                 ProvinciaSeleccionada?.Split('-')[0] ?? "",
                 CantonSeleccionado?.Split('-')[0] ?? "",
@@ -129,6 +177,7 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                 var data = await repo.ObtenerZonasHomogeneasAsync(codProv, codCant, codDist);
                 foreach (var kvp in data)
                     if (!string.IsNullOrEmpty(kvp.Value)) ZonasHomogeneas.Add(kvp.Value);
+                ZonasHomogeneas.Add(TODAS);   // legacy cmbDistritoReporte: zonasH.Add("Todas")
             }
             catch { }
         }
@@ -145,10 +194,16 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             // de :182 queda bien (p.ej. "60103") para ambas tablas. Idempotente para ONT.
             string codProv = UbicacionCodigo.Provincia(ProvinciaSeleccionada?.Split('-')[0] ?? "");
             string codCant = UbicacionCodigo.Segmento(CantonSeleccionado?.Split('-')[0] ?? "");
-            string codDist = UbicacionCodigo.Segmento(DistritoSeleccionado?.Split('-')[0] ?? "");
-            string codZona = ZonaHomogeneaSeleccionada ?? "";
+            // "Todos" / "Todas" (opciones del legacy) → vacío = sin filtro.
+            string codDist = EsTodosDistritos ? "" : UbicacionCodigo.Segmento(DistritoSeleccionado?.Split('-')[0] ?? "");
+            string codZona = (EsTodosDistritos || EsTodasZonas) ? "" : (ZonaHomogeneaSeleccionada ?? "");
             return (codProv, codCant, codDist, codZona);
         }
+
+        private const string TODOS = "Todos";
+        private const string TODAS = "Todas";
+        private bool EsTodosDistritos => DistritoSeleccionado == TODOS;
+        private bool EsTodasZonas     => ZonaHomogeneaSeleccionada == TODAS;
 
         private string ExtraerNombre(string valorCombo)
         {
@@ -243,6 +298,11 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
                     MensajeEstado = "Seleccioná Provincia, Cantón y Distrito.";
                     return;
                 }
+                if (EsTodosDistritos)
+                {
+                    MensajeEstado = "El Mapa de Valores es por distrito: seleccioná un distrito (no \"Todos\").";
+                    return;
+                }
 
                 var (codProv, codCant, codDist, _) = ExtraerCodigos();
                 string codDistrito = codProv + codCant + codDist;
@@ -287,6 +347,235 @@ namespace ONT_Hacienda_Pro.UI.ViewModels
             }
             catch (Exception ex) { MensajeEstado = $"Error: {ex.Message}"; }
             finally { EstaOcupado = false; }
+        }
+
+        // ===============================================================
+        //  3. REPORTE MUESTRAS INDIVIDUALES
+        //     Report15.rdlc (+ Report4) → un PDF por muestra de MuestrasFinal
+        //     Equivalente a: btnGenerarReportesTotales_Click del legado
+        // ===============================================================
+        [RelayCommand]
+        private async Task GenerarReportesMuestrasIndividualesAsync()
+        {
+            EstaOcupado = true;
+            MensajeEstado = "";
+            try
+            {
+                // El legacy exige los 4 combos.
+                if (string.IsNullOrEmpty(ProvinciaSeleccionada) || string.IsNullOrEmpty(CantonSeleccionado) ||
+                    string.IsNullOrEmpty(DistritoSeleccionado)  || string.IsNullOrEmpty(ZonaHomogeneaSeleccionada))
+                {
+                    MensajeEstado = "Seleccioná Provincia, Cantón, Distrito y Zona Homogénea.";
+                    return;
+                }
+
+                var (codProv, codCant, codDist, codZona) = ExtraerCodigos();
+
+                MensajeEstado = "Consultando muestras...";
+                var gdb   = await AppDbContext.ObtenerConexionAsync();
+                var repoM = new RepositorioMuestras(gdb);
+                var repoC = new RepositorioConstrucciones(gdb);
+
+                var lista = await repoM.ObtenerMuestrasFinalAsync(codProv, codCant, codDist, codZona);
+                if (lista == null || lista.Count == 0)
+                {
+                    MensajeEstado = "No se encontraron datos para la consulta realizada.";
+                    return;
+                }
+
+                var dlg = new OpenFolderDialog { Title = "Seleccioná la carpeta donde guardar los reportes de muestras" };
+                if (dlg.ShowDialog() != true) { MensajeEstado = "Operación cancelada."; return; }
+                string rutaReportes = dlg.FolderName;
+                string carpetaFotos = (SesionApp.CarpetaFotos ?? "").Trim();
+
+                int generados = 0;
+                foreach (var muestra in lista)
+                {
+                    MensajeEstado = $"Generando reporte {generados + 1} de {lista.Count}...";
+
+                    // Nombre de las fotos: Imagen1 sin los 2 últimos caracteres + "_N.jpg"
+                    // (legacy). Si Imagen1 viene vacío, se arma {prov}{cant}{dist}M{n}
+                    // como en la pestaña Muestra (el legacy se caía en ese caso).
+                    string img = muestra.Imagen1 ?? "";
+                    string nombreImagen = img.Length > 2
+                        ? img.Substring(0, img.Length - 2)
+                        : $"{muestra.CodigoProvincia}{muestra.CodigoCanton}{muestra.CodigoDistrito}M{muestra.NumeroMuestra}";
+                    var rutasImagenes = new[]
+                    {
+                        carpetaFotos + "\\" + nombreImagen + "_1.jpg",
+                        carpetaFotos + "\\" + nombreImagen + "_2.jpg",
+                        carpetaFotos + "\\" + nombreImagen + "_3.jpg"
+                    };
+
+                    string concatenado = muestra.CodigoProvincia + muestra.CodigoCanton + "-" +
+                                         muestra.CodigoDistrito + "-" + muestra.CodZonah;
+                    var construcciones = await repoC.ObtenerConstruccionesAsync(concatenado, (int)muestra.NumeroMuestra);
+
+                    // El form Reporte del legacy muestra la zona como "prov+cant-dist-zona".
+                    muestra.CodZonah = concatenado;
+
+                    byte[] bytes = ServicioReportes.GenerarReporteMuestraPdf(muestra, rutasImagenes, construcciones);
+                    string archivo = Path.Combine(rutaReportes,
+                        $"{muestra.CodigoProvincia}{muestra.CodigoCanton}{muestra.CodigoDistrito}M{muestra.NumeroMuestra}.pdf");
+                    File.WriteAllBytes(archivo, bytes);
+                    generados++;
+                }
+
+                MensajeEstado = $"Se generaron los reportes correctamente ({generados} PDF en {rutaReportes}).";
+            }
+            catch (Exception ex)
+            {
+                string msg = ex.Message;
+                if (ex.InnerException != null) msg += $" | {ex.InnerException.Message}";
+                MensajeEstado = $"Error: {msg}";
+            }
+            finally { EstaOcupado = false; }
+        }
+
+        // ===============================================================
+        //  4. REPORTE CALCULO VALOR ZONAL
+        //     Report6.rdlc (rural) / Report6U.rdlc (urbano) + Report7/8 → Excel
+        //     Equivalente a: btnReporteCalculoValorZonal_Click del legado
+        //     (el legacy lo mostraba en pantalla; acá se guarda .xlsx y se abre).
+        // ===============================================================
+        [RelayCommand]
+        private async Task GenerarReporteCalculoValorZonalAsync()
+        {
+            EstaOcupado = true;
+            MensajeEstado = "";
+            try
+            {
+                if (string.IsNullOrEmpty(ProvinciaSeleccionada) || string.IsNullOrEmpty(CantonSeleccionado) ||
+                    string.IsNullOrEmpty(DistritoSeleccionado)  || string.IsNullOrEmpty(ZonaHomogeneaSeleccionada))
+                {
+                    MensajeEstado = "Seleccioná Provincia, Cantón, Distrito y Zona Homogénea.";
+                    return;
+                }
+                if (EsTodosDistritos || EsTodasZonas)
+                {
+                    MensajeEstado = "El Reporte Cálculo Valor Zonal es por zona: seleccioná un distrito y una zona (no \"Todos\"/\"Todas\").";
+                    return;
+                }
+                if (!EsUrbanoVZ && !EsRuralVZ)
+                {
+                    MensajeEstado = "Seleccioná Urbano o Rural para el Reporte Cálculo Valor Zonal.";
+                    return;
+                }
+
+                var (codProv, codCant, codDist, zonaCombo) = ExtraerCodigos();
+                string codigoDistrito = codProv + codCant + codDist;
+                string codigoZona     = zonaCombo;
+                string codigoTipoZona;
+                string concatenado;
+
+                if (EsUrbanoVZ)
+                {
+                    codigoTipoZona = "1";
+                    if (SubZonaVZ1Sel && SubZonaVZ1 != "")      { codigoZona = SubZonaVZ1; }
+                    else if (SubZonaVZ2Sel && SubZonaVZ2 != "") { codigoZona = SubZonaVZ2; }
+                    concatenado = codigoDistrito + codigoZona;
+                }
+                else
+                {
+                    codigoTipoZona = "2";
+                    concatenado = codigoDistrito + codigoZona;
+                }
+
+                MensajeEstado = "Consultando Lote Tipo y muestras...";
+                var gdb    = await AppDbContext.ObtenerConexionAsync();
+                var repoLP = new RepositorioLotesYPredios(gdb);
+                var repoM  = new RepositorioMuestras(gdb);
+
+                var listaLotesTipoTotal = await repoLP.ObtenerLotesTipoTotalAsync("", concatenado, codigoTipoZona);
+                if (listaLotesTipoTotal == null || listaLotesTipoTotal.Count == 0)
+                {
+                    MensajeEstado = $"No hay Lote Tipo guardado para {concatenado} ({(codigoTipoZona == "1" ? "urbano" : "rural")}).";
+                    return;
+                }
+
+                var loteTipoUso = await repoLP.ObtenerTipoUsoOficinaAsync(codigoDistrito, codigoZona);
+                foreach (var c in listaLotesTipoTotal)
+                    if (loteTipoUso != null && c.CodTipoZona == "1")
+                    {
+                        c.CodigoTipoUsoZona      = loteTipoUso.CodigoTipoUsoZona;
+                        c.CodigoTipoConstruccion = loteTipoUso.CodigoTipoConstruccion;
+                    }
+
+                var listaMuestrasLT = (await repoLP.ObtenerMuestrasLoteTipoAsync(concatenado, codigoTipoZona))
+                                      .OrderBy(x => x.NuMuestra).ToList();
+                var listaMuestras = await repoM.ObtenerMuestrasFinalAsync(codProv, codCant, codDist, codigoZona);
+
+                List<Muestra> listaNueva;
+                if (zonaCombo.Length == 3 && codigoTipoZona == "1")
+                {
+                    listaNueva = new List<Muestra>();
+                    foreach (var m in listaMuestras)
+                        if (m.TipoZona == "1") { m.TipoZona = "U"; listaNueva.Add(m); }
+                }
+                else
+                {
+                    listaNueva = ObtenerMuestrasRuralUrbano(codigoTipoZona, listaMuestras);
+                }
+
+                // Solo las muestras que están en MuestrasLoteTipo (bucle doble del legacy).
+                var listaTmp = new List<Muestra>();
+                foreach (var m in listaNueva)
+                    foreach (var mlt in listaMuestrasLT)
+                        if (mlt.NuMuestra == m.NumeroMuestra) listaTmp.Add(m);
+                listaNueva = listaTmp;
+
+                // ---- ctor ReporteCalculoValorZonal/U ----
+                // "INDICAR EL TIPO DE LOTE" (réplica exacta, incluido que las ya
+                // marcadas "U" terminan como "R", igual que en el legacy).
+                foreach (var m in listaNueva)
+                    m.TipoZona = (m.TipoZona == "1") ? "U" : "R";
+
+                // MuestrasLoteTipo en el mismo orden que las muestras (Report7 y Report8
+                // se leen fila a fila en paralelo).
+                var listaMuestrasLT2 = new List<MuestrasLoteTipo>();
+                foreach (var m in listaNueva)
+                    listaMuestrasLT2.AddRange(listaMuestrasLT.Where(x => x.NuMuestra == (int)m.NumeroMuestra));
+
+                string fecha = DateTime.Now.ToString("ddMMyyyy", CultureInfo.InvariantCulture);
+                var dlg = new SaveFileDialog
+                {
+                    Title    = "Guardar Reporte Cálculo Valor Zonal",
+                    Filter   = "Excel|*.xlsx",
+                    FileName = $"ReporteCalculoValorZonal{codigoDistrito}{codigoZona.Replace("/", "-")}" +
+                               $"{(codigoTipoZona == "1" ? "U" : "R")}_{fecha}.xlsx"
+                };
+                if (dlg.ShowDialog() != true) { MensajeEstado = "Operación cancelada."; return; }
+
+                MensajeEstado = "Generando Excel...";
+                byte[] bytes = codigoTipoZona == "1"
+                    ? ServicioReportes.GenerarReporteValorZonalU(listaLotesTipoTotal, listaNueva, listaMuestrasLT2)
+                    : ServicioReportes.GenerarReporteValorZonal(listaLotesTipoTotal, listaNueva, listaMuestrasLT2);
+                ServicioReportes.GuardarYAbrirExcel(bytes, dlg.FileName);
+                MensajeEstado = $"Reporte Cálculo Valor Zonal generado: {Path.GetFileName(dlg.FileName)}";
+            }
+            catch (Exception ex)
+            {
+                string msg = ex.Message;
+                if (ex.InnerException != null) msg += $" | {ex.InnerException.Message}";
+                MensajeEstado = $"Error: {msg}";
+            }
+            finally { EstaOcupado = false; }
+        }
+
+        // legacy obtenerMuestrasRuralUrbano: "2" rural → Area >= 5000; "1" urbano →
+        // 0 < Area < 5000; Area == 0 entra en ambos. Ordenadas por número de muestra.
+        private static List<Muestra> ObtenerMuestrasRuralUrbano(string codTipoZona, List<Muestra> lista)
+        {
+            var nueva = new List<Muestra>();
+            foreach (var m in lista ?? new List<Muestra>())
+            {
+                if (codTipoZona == "2")
+                {
+                    if (m.Area >= 5000 || m.Area == 0.0) { m.TipoZona = "R"; nueva.Add(m); }
+                }
+                else if ((m.Area < 5000 && m.Area > 0) || m.Area == 0.0) { m.TipoZona = "U"; nueva.Add(m); }
+            }
+            return nueva.OrderBy(x => x.NumeroMuestra).ToList();
         }
 
         // ===============================================================

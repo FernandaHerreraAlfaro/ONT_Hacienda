@@ -1527,6 +1527,23 @@
                                 </Style>
                             </StackPanel.Resources>
 
+                            <!-- REPORTE 1: Muestras Individuales (legacy btnGenerarReportesTotales) -->
+                            <Border Style="{StaticResource ReporteRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="Reporte Muestras Individuales"
+                                            Padding="10,5" HorizontalAlignment="Left"
+                                            Command="{Binding GenerarReportesMuestrasIndividualesCommand}"/>
+                                    <TextBlock Grid.Column="1" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" FontSize="11" Foreground="#444"
+                                               TextWrapping="Wrap"
+                                               Text="Reporte que genera el Formulario F01 ONT, el cual muestra individualmente los datos de una muestra específica, segun la Provincia, Cantón, Distrito y Zona Homogénea."/>
+                                </Grid>
+                            </Border>
+
                             <!-- REPORTE 2: General de Muestras -->
                             <Border Style="{StaticResource ReporteRow}">
                                 <Grid>
@@ -1541,6 +1558,50 @@
                                                VerticalAlignment="Center" FontSize="11" Foreground="#444"
                                                TextWrapping="Wrap"
                                                Text="Reporte que genera un Excel con todas las muestras asociadas a una Provincia, Cantón, Distrito y Zona específica."/>
+                                </Grid>
+                            </Border>
+
+                            <!-- REPORTE 3: Cálculo Valor Zonal (legacy btnReporteCalculoValorZonal) -->
+                            <Border Style="{StaticResource ReporteRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <Button Content="Reporte Calculo Valor Zonal"
+                                                Padding="10,5" HorizontalAlignment="Left"
+                                                Command="{Binding GenerarReporteCalculoValorZonalCommand}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <RadioButton Content="Urbano" GroupName="TipoZonaVZRep" FontSize="11"
+                                                         Margin="0,0,10,0"
+                                                         IsChecked="{Binding EsUrbanoVZ}"/>
+                                            <RadioButton Content="Rural" GroupName="TipoZonaVZRep" FontSize="11"
+                                                         IsChecked="{Binding EsRuralVZ}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                                    IsEnabled="{Binding SubZonasVZHabilitadas}">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EsZonaDualVZ}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <RadioButton Content="{Binding SubZonaVZ1}" GroupName="SubZonaVZRep" FontSize="11"
+                                                         Margin="0,0,10,0"
+                                                         IsChecked="{Binding SubZonaVZ1Sel}"/>
+                                            <RadioButton Content="{Binding SubZonaVZ2}" GroupName="SubZonaVZRep" FontSize="11"
+                                                         IsChecked="{Binding SubZonaVZ2Sel}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" FontSize="11" Foreground="#444"
+                                               TextWrapping="Wrap"
+                                               Text="Reporte del cálculo de valor zonal, indicando si es rural o urbano."/>
                                 </Grid>
                             </Border>
 
